@@ -401,7 +401,7 @@
   },
   {
     "id": 26,
-    "question": "다음과 같이 회원 등급 코드에 따라 할인율을 표시하려고 한다. A열(A2부터 아래로)에 등급 코드가 G, V, S, P 순으로 입력되어 있을 때, [B2] 셀에 입력할 수식으로 옳은 것은? (단, 수식을 아래로 복사하여 사용하며, 목록에 없는 코드가 입력되면 0%로 표시한다.)",
+    "question": "다음과 같이 회원 등급 코드에 따라 할인율을 표시하려고 한다. A열(A2부터 아래로)에 등급 코드가 G, V, S, P 순으로 입력되어 있을 때, [B2] 셀에 입력할 수식으로 옳은 것은? (단, 할인율은 G 5%, V 10%, S 15%, P 20%이고 목록에 없는 코드가 입력되면 0%로 표시하며, 수식은 아래로 복사하여 사용한다.)",
     "options": [
       "① =CHOOSE(A2,\"5%\",\"10%\",\"15%\",\"20%\",\"0%\")",
       "② =IFS(A2=\"G\",\"5%\",A2=\"V\",\"10%\",A2=\"S\",\"15%\",A2=\"P\",\"20%\")",
@@ -409,7 +409,7 @@
       "④ =IFS(A2=\"G\",\"5%\",A2=\"V\",\"10%\",A2=\"S\",\"15%\",A2=\"P\",\"20%\",TRUE,\"0%\")"
     ],
     "answer": 4,
-    "explanation": "IFS는 조건과 값을 쌍으로 입력하며, 어떤 조건에도 맞지 않는 경우를 처리하려면 마지막에 'TRUE, 기본값'을 넣어야 합니다. ④는 TRUE,\"0%\"로 미정의 코드까지 처리해 옳습니다. ②는 기본값 처리가 없어 코드 불일치 시 #N/A 오류가 나고, ③ 중첩 IF는 결과는 맞지만 IFS를 묻는 문제 의도와 다르며, ① CHOOSE는 숫자 인덱스 전용이라 문자 코드에는 쓸 수 없습니다. 또한 ③은 P등급 할인율이 25%로 잘못됨.",
+    "explanation": "IFS는 조건과 값을 쌍으로 입력하며, 어떤 조건에도 맞지 않는 경우를 처리하려면 마지막에 'TRUE, 기본값'을 넣어야 합니다. ④는 TRUE,\"0%\"로 미정의 코드까지 처리해 옳습니다. ②는 기본값 처리가 없어 코드 불일치 시 #N/A 오류가 나고, ③ 중첩 IF는 구조는 맞지만 P등급 할인율을 25%로 잘못 지정했으며, ① CHOOSE는 숫자 인덱스 전용이라 문자 코드에는 쓸 수 없습니다.",
     "point": "IFS 구조: IFS(조건1,값1, …, TRUE,기본값)\n기본값 빠지면 → 조건 불일치 시 #N/A\nCHOOSE: 숫자 인덱스 전용(문자 X)\n암기 팁: \"IFS 마지막엔 TRUE 보디가드\"!",
     "image": "img/3q26.png",
     "option_images": null,
@@ -561,7 +561,7 @@
   },
   {
     "id": 36,
-    "question": "다음 중 아래 워크시트에서 '최유나' 사원의 근속 연수를 오늘 날짜를 기준으로 구하고자 할 때 [D8] 셀에 입력할 수식으로 옳은 것은?",
+    "question": "다음 중 아래 워크시트에서 '최유나' 사원의 근속 연수를 오늘 날짜를 기준으로 구하고자 할 때 [D8] 셀에 입력할 수식으로 옳은 것은? (단, [B8] 셀에는 '최유나'가 입력되어 있다.)",
     "options": [
       "① =YEAR(TODAY())-YEAR(HLOOKUP(B8,A2:D6,2,0))",
       "② =YEAR(TODAY())-YEAR(HLOOKUP(B8,A2:D6,2,1))",
@@ -618,7 +618,7 @@
     ],
     "answer": 2,
     "explanation": "셀 주소(예: C9)와 같은 형태의 이름은 사용할 수 없으므로 ②가 옳지 않습니다.",
-    "point": "이름 규칙: 셀 주소 형태 불가, 대소문자 구분 X, 중복 불가\n첫 글자: 문자·_·\\\\만\n암기 팁: \"C9 같은 이름은 안 된다\"!",
+    "point": "이름 규칙: 셀 주소 형태 불가, 대소문자 구분 X, 중복 불가\n첫 글자: 문자·_·\\만\n암기 팁: \"C9 같은 이름은 안 된다\"!",
     "image": null,
     "option_images": null,
     "explanation_image": null
@@ -726,11 +726,11 @@
       "① SetValue",
       "② OpenReport",
       "③ GoToRecord",
-      "④ RunCode"
+      "④ RunSQL"
     ],
     "answer": 1,
-    "explanation": "SetValue는 컨트롤·속성 값을 설정하는 매크로 함수로 DoCmd 개체의 메서드가 아니므로 ①이 정답입니다. OpenReport·GoToRecord·RunCode는 DoCmd의 메서드입니다.",
-    "point": "DoCmd 메서드: OpenReport·GoToRecord·RunCode 등\nSetValue: 매크로 함수(값 설정)\n암기 팁: \"SetValue는 DoCmd 아님\"!",
+    "explanation": "SetValue는 컨트롤·속성 값을 설정하는 매크로 함수로 DoCmd 개체의 메서드가 아니므로 ①이 정답입니다. OpenReport·GoToRecord·RunSQL는 DoCmd의 메서드입니다.",
+    "point": "DoCmd 메서드: OpenReport·GoToRecord·RunSQL 등\nSetValue: 매크로 함수(값 설정)\n암기 팁: \"SetValue는 DoCmd 아님\"!",
     "image": null,
     "option_images": null,
     "explanation_image": null

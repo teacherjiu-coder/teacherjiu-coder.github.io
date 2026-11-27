@@ -643,14 +643,14 @@
     "id": 41,
     "question": "다음 중 폼에서 '성명' 필드가 'txt검색' 컨트롤에 입력된 문자를 포함하는 레코드만 표시하도록 하는 프로시저 코드로 옳은 것은?",
     "options": [
-      "① Me.Filter = \"성명 = '*' & txt검색 & '*'\"   /   Me.FilterOn = True",
-      "② Me.Filter = \"성명 = '*' & txt검색 & '*'\"   /   Me.FilterOn = False",
-      "③ Me.Filter = \"성명 like '*' & txt검색 & '*'\"   /   Me.FilterOn = True",
-      "④ Me.Filter = \"성명 like '*' & txt검색 & '*'\"   /   Me.FilterOn = False"
+      "① Me.Filter = \"성명 = '*\" & txt검색 & \"*'\"   /   Me.FilterOn = True",
+      "② Me.Filter = \"성명 = '*\" & txt검색 & \"*'\"   /   Me.FilterOn = False",
+      "③ Me.Filter = \"성명 like '*\" & txt검색 & \"*'\"   /   Me.FilterOn = True",
+      "④ Me.Filter = \"성명 like '*\" & txt검색 & \"*'\"   /   Me.FilterOn = False"
     ],
     "answer": 3,
     "explanation": "특정 문자를 '포함'하는 레코드를 찾으려면 와일드카드(*)와 함께 Like 연산자를 쓰고, 필터를 적용하려면 FilterOn을 True로 설정해야 합니다. 따라서 ③이 옳습니다.",
-    "point": "포함 검색: Like '*' & 값 & '*' / 필터 적용: FilterOn = True\n암기 팁: \"포함은 Like + 별표, 켜기는 True\"!",
+    "point": "포함 검색: \"필드 Like '*\" & 값 & \"*'\" / 필터 적용: FilterOn = True\n암기 팁: \"포함은 Like + 별표, 켜기는 True\"!",
     "image": "img/2q41.png",
     "option_images": null,
     "explanation_image": null
