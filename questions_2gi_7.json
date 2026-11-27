@@ -370,9 +370,9 @@
     ],
     "answer": 2,
     "explanation": "채우기 핸들 시 데이터 형식이 텍스트는 복사, 숫자와 날짜는 1씩 증가가 됩니다.",
-    "image": "img/2gi7_q25.png",
+    "image": "img/2gi8_q26.png",
     "option_images": null,
-    "explanation_image": null
+    "explanation_image": "img/2gi7_q25.png"
   },
   {
     "id": 26,

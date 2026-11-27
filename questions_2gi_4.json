@@ -345,7 +345,7 @@
       "④ 작성된 'Macro1' 매크로는 <Ctrl>+<a>키를 눌러 실행할 수 있다."
     ],
     "answer": 1,
-    "explanation": "매크로 이름 변경은 [매크로] 대화상자뿐만 아니라 VBE(Visual Basic Editor)에서도 변경할 수 있습니다.\n\n• 매크로 저장 위치 '개인용 매크로 통합 문서' = Personal.xlsb\n• 설명은 주석으로 필수 입력 아님\n• 바로가기 키 Ctrl+a로 실행 가능",
+    "explanation": "매크로 이름은 [매크로] 대화상자에서는 변경할 수 없고, [편집] 단추를 눌러 실행한 VBE(Visual Basic Editor)에서 Sub 뒤의 이름을 직접 수정하여 변경합니다.\n\n• 매크로 저장 위치 '개인용 매크로 통합 문서' = Personal.xlsb\n• 설명은 주석으로 필수 입력 아님\n• 바로가기 키 Ctrl+a로 실행 가능",
     "point": "스프레드시트 일반",
     "image": "img/2gi4_q22.png",
     "option_images": null,
