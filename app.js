@@ -15,6 +15,8 @@ const LS = {
   wrongNote: "comhwal_wrong_note",
   selectedRound: "comhwal_selected_round",
   selectedGrade: "comhwal_selected_grade",
+  reviewHideDate: "comhwal_review_hide_date",
+  reviewDone: "comhwal_review_done",
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -48,6 +50,24 @@ function getRoundFile(grade, type, num) {
 }
 
 const questionPools = { 1: { sangsi: {}, jeonggi: {} }, 2: { sangsi: {}, jeonggi: {} } };
+
+/** 2027 개정 AI 기초 20제 (1·2급 공통 · 1과목) */
+const AI_FILE = "questions_ai_2027.json";
+const AI_ROUND_KEY = "ai_2027";
+const AI_SOURCE_LABEL = "2027 개정 AI";
+const AI_SET_TITLE = "2027 개정 · AI 기초 20제";
+let aiQuestionPool = null;
+
+/** 과목별 집중공략 */
+const SUBJECT_NAMES = { 1: "컴퓨터 일반", 2: "스프레드시트 일반", 3: "데이터베이스 일반" };
+const FOCUS_SET_SIZE = 20;
+let focusGrade = 2;
+
+/** 스토어 리뷰 작성 화면 (웹에는 없음) */
+const STORE_REVIEW_LINKS = {
+  ios: "https://apps.apple.com/app/id6782782109?action=write-review",
+  android: "market://details?id=com.teacherjiu.comhwal",
+};
 let currentGrade = null;
 let audioCtx = null;
 let timerInterval = null;
@@ -65,6 +85,8 @@ const session = {
   examStartedAt: null,
   examElapsedSec: null,
   selectedRound: null,
+  focusGrade: null,
+  focusSubject: null,
 };
 
 const screens = {
@@ -106,11 +128,27 @@ function gradeLabel(grade) {
 function showGradeSelectView() {
   $("#grade-select-view").classList.remove("hidden");
   $("#round-select-view").classList.add("hidden");
+  $("#focus-select-view").classList.add("hidden");
 }
 
 function showRoundSelectView() {
   $("#grade-select-view").classList.add("hidden");
   $("#round-select-view").classList.remove("hidden");
+  $("#focus-select-view").classList.add("hidden");
+}
+
+function showFocusSelectView() {
+  $("#grade-select-view").classList.add("hidden");
+  $("#round-select-view").classList.add("hidden");
+  $("#focus-select-view").classList.remove("hidden");
+  renderFocusSelect();
+}
+
+/** 풀이·결과 화면에서 메뉴로 돌아갈 때 — 들어온 경로의 화면으로 복귀 */
+function returnToMenuView() {
+  if (session.mode === "focus") showFocusSelectView();
+  else if (session.mode === "ai") showGradeSelectView();
+  else showRoundSelectView();
 }
 
 function selectGrade(grade) {
@@ -126,7 +164,24 @@ function selectGrade(grade) {
   showRoundSelectView();
 }
 
+/**
+ * AI 20제 · 과목별 집중공략 접근 권한 — 기존 회차 잠금과 동일
+ * (pro-access.js의 isRoundUnlocked 재사용: iOS 무료 / 안드·웹은 코드 등록 시 개방)
+ */
+function isPremiumUnlocked() {
+  return isRoundUnlocked("jeonggi", 2);
+}
+
+function updateExtraCardLocks() {
+  const unlocked = isPremiumUnlocked();
+  $$(".extra-card").forEach((card) => {
+    card.classList.toggle("locked", !unlocked);
+    card.querySelector(".extra-card-lock")?.classList.toggle("hidden", unlocked);
+  });
+}
+
 function updateAccessUI() {
+  updateExtraCardLocks();
   if (window.Capacitor?.getPlatform?.() === "ios") {
     $("#btn-access-code").classList.add("hidden");
     return;
@@ -267,7 +322,9 @@ function questionUid(q, roundKey) {
 
 function loadWrongNote() {
   try {
-    return JSON.parse(localStorage.getItem(LS.wrongNote)) || [];
+    const list = JSON.parse(localStorage.getItem(LS.wrongNote)) || [];
+    // 랜덤·집중공략 세션에서 붙인 answerKey는 세션 한정 → 오답노트에서는 uid로 구분
+    return list.map(({ answerKey: _sessionKey, ...item }) => item);
   } catch {
     return [];
   }
@@ -465,6 +522,200 @@ function buildRandomQuestions(grade, poolType) {
   return shuffle(picked);
 }
 
+/* ───────── 2027 개정 AI 20제 · 과목별 집중공략 ───────── */
+
+function isSimpleMode() {
+  return session.mode === "ai" || session.mode === "focus";
+}
+
+async function fetchAiQuestions() {
+  if (aiQuestionPool) return aiQuestionPool;
+  const res = await fetch(AI_FILE);
+  if (!res.ok) throw new Error(`${AI_FILE}을 불러올 수 없습니다.`);
+  const qs = await res.json();
+  aiQuestionPool = qs.map((q) => ({
+    ...q,
+    roundKey: AI_ROUND_KEY,
+    roundType: "ai",
+    sourceLabel: AI_SOURCE_LABEL,
+  }));
+  return aiQuestionPool;
+}
+
+async function ensureAllRoundsLoaded(grade) {
+  const rounds = AVAILABLE_ROUND_NUMS[grade] || { sangsi: [], jeonggi: [] };
+  await Promise.all([
+    ...rounds.jeonggi.map((num) => fetchRoundQuestions(grade, "jeonggi", num)),
+    ...rounds.sangsi.map((num) => fetchRoundQuestions(grade, "sangsi", num)),
+  ]);
+}
+
+/** 문항 출처 표시 (예: "1급 정기 3회 12번" / "2027 개정 AI") */
+function sourceLabelOf(q) {
+  if (q.sourceLabel) return q.sourceLabel;
+  if (q.grade && q.roundType && q.roundNum) {
+    return `${q.grade}급 ${roundLabel(q.roundType, q.roundNum)} ${q.id}번`;
+  }
+  return "";
+}
+
+/** 회차가 달라도 내용이 같은 문제를 가려내기 위한 키 (세트 내 중복 방지) */
+function contentKeyOf(q) {
+  const norm = (v) => String(v || "").replace(/^[①②③④]\s*/, "").replace(/\s+/g, "");
+  const opts = (q.options || []).map(norm);
+  const optKey = opts.some((o) => o !== "")
+    ? [...opts].sort().join("|")
+    : (Array.isArray(q.option_images) ? q.option_images.join("|") : "");
+  return `${norm(q.question)}#${optKey}`;
+}
+
+function buildFocusQuestions(grade, subject, aiQs) {
+  const pool = [];
+  ["jeonggi", "sangsi"].forEach((type) => {
+    Object.values(questionPools[grade]?.[type] || {}).forEach((roundQs) => {
+      roundQs.forEach((q) => {
+        if (getSubject(q.id) === subject) pool.push(q);
+      });
+    });
+  });
+
+  // 1과목에는 2027 개정 AI 문제를 세트당 1~2문제 섞는다
+  const aiCount = subject === 1 && aiQs.length > 0 ? (Math.random() < 0.5 ? 1 : 2) : 0;
+  const need = FOCUS_SET_SIZE - aiCount;
+
+  const picked = [];
+  const seen = new Set();
+  for (const q of shuffle(pool)) {
+    if (picked.length >= need) break;
+    const key = contentKeyOf(q);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push(q);
+  }
+
+  // 여러 회차에서 뽑으므로 id가 겹칠 수 있음 → 인스턴스 고유 answerKey 부여
+  return shuffle([...picked, ...pickRandom(aiQs, aiCount)]).map((q, i) => ({
+    ...q,
+    answerKey: `focus_${i}_${q.roundKey}_${q.id}`,
+    sourceLabel: sourceLabelOf(q),
+  }));
+}
+
+function resetSessionForStart() {
+  session.isWrongNote = false;
+  session.randomPoolType = null;
+  session.roundType = null;
+  session.roundNum = null;
+  session.answers = {};
+  session.currentIndex = 0;
+  session.examStartedAt = null;
+  session.examElapsedSec = null;
+}
+
+async function startAiSession() {
+  if (!isPremiumUnlocked()) {
+    showLockToast();
+    return;
+  }
+  let qs;
+  try {
+    qs = await fetchAiQuestions();
+  } catch {
+    alert("문제를 불러오지 못했습니다.\n로컬 서버로 실행해 주세요.");
+    return;
+  }
+
+  resetSessionForStart();
+  session.mode = "ai";
+  session.questions = [...qs];
+  beginQuiz();
+}
+
+async function startFocusSession(grade, subject) {
+  if (!isPremiumUnlocked()) {
+    showLockToast();
+    return;
+  }
+  let aiQs = [];
+  try {
+    const [, ai] = await Promise.all([
+      ensureAllRoundsLoaded(grade),
+      subject === 1 ? fetchAiQuestions() : Promise.resolve([]),
+    ]);
+    aiQs = ai;
+  } catch {
+    alert("문제를 불러오지 못했습니다.\n로컬 서버로 실행해 주세요.");
+    return;
+  }
+
+  const qs = buildFocusQuestions(grade, subject, aiQs);
+  if (qs.length === 0) {
+    alert("아직 준비된 문제가 없습니다.");
+    return;
+  }
+
+  resetSessionForStart();
+  session.mode = "focus";
+  session.grade = grade;
+  session.focusGrade = grade;
+  session.focusSubject = subject;
+  session.questions = qs;
+  beginQuiz();
+}
+
+function renderFocusSelect() {
+  $$(".focus-grade-btn").forEach((btn) => {
+    const on = Number(btn.dataset.focusGrade) === focusGrade;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", on ? "true" : "false");
+  });
+
+  const list = $("#focus-subject-list");
+  list.innerHTML = "";
+  for (let s = 1; s <= getSubjectCount(focusGrade); s++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "focus-subject-btn";
+    btn.innerHTML = `<span class="focus-subject-no">${s}과목</span><span class="focus-subject-name">${SUBJECT_NAMES[s]}</span><span class="focus-subject-go" aria-hidden="true">›</span>`;
+    btn.addEventListener("click", async () => {
+      getAudioContext();
+      btn.disabled = true;
+      btn.classList.add("loading");
+      await startFocusSession(focusGrade, s);
+      btn.disabled = false;
+      btn.classList.remove("loading");
+    });
+    list.appendChild(btn);
+  }
+}
+
+function initExtraMenu() {
+  const savedGrade = Number(localStorage.getItem(LS.selectedGrade));
+  if (savedGrade === 1 || savedGrade === 2) focusGrade = savedGrade;
+
+  $("#btn-ai-2027").addEventListener("click", async () => {
+    getAudioContext();
+    await startAiSession();
+  });
+
+  $("#btn-focus").addEventListener("click", () => {
+    if (!isPremiumUnlocked()) {
+      showLockToast();
+      return;
+    }
+    showFocusSelectView();
+  });
+
+  $("#btn-back-focus").addEventListener("click", showGradeSelectView);
+
+  $$(".focus-grade-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      focusGrade = Number(btn.dataset.focusGrade);
+      renderFocusSelect();
+    });
+  });
+}
+
 function buildRoundButtons(grade) {
   const config = GRADE_CONFIG[grade];
   if (!config) return;
@@ -652,6 +903,10 @@ function beginQuiz() {
     label = `오답노트 · ${session.questions.length}문제`;
   } else if (session.mode === "random") {
     label = `${gradeLabel(session.grade || currentGrade)} 상시 전체 랜덤 · ${session.questions.length}문제`;
+  } else if (session.mode === "ai") {
+    label = AI_SET_TITLE;
+  } else if (session.mode === "focus") {
+    label = `${gradeLabel(session.focusGrade)} · ${session.focusSubject}과목 ${SUBJECT_NAMES[session.focusSubject]} 집중공략 · ${session.questions.length}문제`;
   } else {
     label = `${gradeLabel(session.grade || currentGrade)} · ${roundLabel(session.roundType, session.roundNum)} · ${modeLabel(session.mode)}`;
   }
@@ -709,7 +964,7 @@ function renderQNav() {
     btn.className = "q-nav-btn";
     if (session.isWrongNote) {
       btn.textContent = q.roundNum ? `${q.roundNum}회·${q.id}` : String(idx + 1);
-    } else if (session.mode === "random") {
+    } else if (session.mode === "random" || session.mode === "focus") {
       btn.textContent = String(idx + 1);
     } else {
       btn.textContent = String(q.id);
@@ -834,8 +1089,16 @@ function getQuestionTitle(q, idx, total) {
   if (session.isWrongNote) {
     return q.roundNum ? `[${q.roundNum}회] ${q.id}번` : `오답 ${idx + 1} / ${total}`;
   }
-  if (session.mode === "random") return `문제 ${idx + 1}`;
+  if (session.mode === "random" || session.mode === "focus") return `문제 ${idx + 1}`;
   return `문제 ${q.id}`;
+}
+
+/** 합격포인트 표시 여부 (2급 정기는 과목명 라벨뿐이라 숨김) */
+function shouldShowPoint(q) {
+  const grade = q.grade ?? session.grade ?? session.selectedRound?.grade;
+  const roundType = q.roundType || session.roundType;
+  const hidePoint = grade === 2 && roundType === "jeonggi";
+  return !hidePoint && q.point != null && String(q.point).trim() !== "";
 }
 
 function renderQuiz() {
@@ -847,6 +1110,14 @@ function renderQuiz() {
 
   $("#q-number").textContent = getQuestionTitle(q, idx, total);
   $("#subject-tag").textContent = `${getSubject(q.id)}과목`;
+
+  // 출처: 집중공략은 항상, 오답노트는 출처가 저장된 문항(집중공략·AI에서 온 것)만
+  const srcEl = $("#q-source");
+  const src =
+    session.mode === "focus" || (session.isWrongNote && q.sourceLabel) ? sourceLabelOf(q) : "";
+  srcEl.textContent = src ? `출처 · ${src}` : "";
+  srcEl.classList.toggle("hidden", !src);
+
   renderQuestionBody(q);
 
   renderQNav();
@@ -862,16 +1133,13 @@ function renderQuiz() {
   // 해설을 화면에 노출할 수 있는 상태인지 (답을 고른 뒤 또는 오답노트 복습)
   const autoExplain =
     session.isWrongNote ||
-    (answered && !isExam && (session.mode === "normal" || session.mode === "random"));
+    (answered && !isExam && ["normal", "random", "ai", "focus"].includes(session.mode));
 
   // 정답/해설 내용은 노출 가능한 상태일 때만 DOM에 채운다 (문제 전환 시 사전 노출 방지)
   if (autoExplain) {
     $("#explanation-text").textContent = q.explanation;
     renderExplanationImage(q);
-    const grade = q.grade ?? session.grade ?? session.selectedRound?.grade;
-    const roundType = q.roundType || session.roundType;
-    const hidePoint = grade === 2 && roundType === "jeonggi";
-    const showPoint = !hidePoint && q.point != null && String(q.point).trim() !== "";
+    const showPoint = shouldShowPoint(q);
     if (pointBlock) pointBlock.classList.toggle("hidden", !showPoint);
     if (showPoint) $("#point-text").textContent = q.point;
 
@@ -1023,6 +1291,44 @@ function finishQuiz(timeUp = false) {
 function showResult() {
   showScreen("result");
 
+  const good = isSimpleMode() ? renderSimpleResult() : renderGradedResult();
+  renderResultReview();
+  renderFeedbackCard(good);
+  maybeShowReviewPopup(good);
+}
+
+/** AI 20제 · 집중공략 결과: 과목 구분 없이 맞은 개수와 점수만 표시 */
+function renderSimpleResult() {
+  const total = session.questions.length;
+  const correct = session.questions.filter((q) => session.answers[answerKey(q)]?.correct).length;
+  const score = total ? Math.round((correct / total) * 100) : 0;
+
+  $("#result-score").textContent = String(score);
+  $("#result-subjects").innerHTML = `<span class="result-subject">${total}문제 중 <strong>${correct}</strong>개 정답</span>`;
+
+  const pf = $("#result-passfail");
+  pf.textContent = "";
+  pf.className = "result-passfail hidden";
+  $("#result-fail-reason").classList.add("hidden");
+  $("#result-criteria").classList.add("hidden");
+  $("#result-time").classList.add("hidden");
+  $("#btn-save-wrongnote").classList.add("hidden");
+  $("#btn-focus-again").classList.toggle("hidden", session.mode !== "focus");
+
+  if (!isNativeApp()) {
+    const headEl = $("#result-promo-headline");
+    if (headEl) headEl.innerHTML = "개념이 헷갈린다면<br>강의로 한 번에 정리하세요";
+    updatePassCountDisplay();
+  }
+
+  return score >= 60;
+}
+
+/** 일반·시험·랜덤 결과: 과목별 점수와 합격 판정. 합격 여부를 반환 */
+function renderGradedResult() {
+  $("#result-criteria").classList.remove("hidden");
+  $("#btn-focus-again").classList.add("hidden");
+
   const grade = session.grade || session.selectedRound?.grade || 2;
   $("#result-criteria-heading").textContent = `컴활 ${grade}급 합격 기준`;
   $("#result-criteria-subjects").textContent =
@@ -1093,6 +1399,194 @@ function showResult() {
     updateResultPromoHeadline(sc.passed);
     updatePassCountDisplay();
   }
+
+  return sc.passed;
+}
+
+/* ───────── 결과 화면: 틀린 문제 정답·해설 (시험 모드 · 집중공략 · AI 20제) ───────── */
+
+function makeEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function makeReviewImg(src, className = "question-img") {
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = "참고 이미지";
+  img.className = className;
+  img.loading = "lazy";
+  img.onerror = () => {
+    img.style.display = "none";
+  };
+  return img;
+}
+
+/** 맞히지 못한 문항(오답 + 미응답) */
+function getReviewTargets() {
+  if (!["exam", "focus", "ai"].includes(session.mode)) return [];
+  return session.questions
+    .map((q, idx) => ({ q, idx, a: session.answers[answerKey(q)] }))
+    .filter(({ a }) => !(a?.answered && a.correct));
+}
+
+function buildReviewItem({ q, idx, a }) {
+  const item = makeEl("details", "review-item");
+  const summary = makeEl("summary", "review-summary");
+  summary.appendChild(makeEl("span", "review-no", session.mode === "focus" ? `문제 ${idx + 1}` : `문제 ${q.id}`));
+  summary.appendChild(
+    makeEl("span", `review-state${a?.answered ? "" : " unanswered"}`, a?.answered ? "오답" : "미응답")
+  );
+  summary.appendChild(makeEl("span", "review-q", String(q.question).split("\n")[0]));
+  item.appendChild(summary);
+
+  const body = makeEl("div", "review-body");
+  const src = session.mode === "focus" ? sourceLabelOf(q) : "";
+  if (src) body.appendChild(makeEl("p", "review-source", `출처 · ${src}`));
+  body.appendChild(makeEl("p", "review-question", q.question));
+  if (q.image) body.appendChild(makeReviewImg(q.image));
+
+  const useImages = hasOptionImages(q);
+  const opts = makeEl("ul", "review-options");
+  q.options.forEach((opt, i) => {
+    const choice = i + 1;
+    const isAnswer = choice === q.answer;
+    const isMine = !!a?.answered && choice === a.choice;
+    const li = makeEl("li", `review-option${isAnswer ? " correct" : isMine ? " wrong" : ""}`);
+    if (useImages) {
+      li.appendChild(makeEl("span", "review-option-label", OPTION_LABELS[i]));
+      li.appendChild(makeReviewImg(q.option_images[i], "review-option-img"));
+    } else {
+      li.appendChild(makeEl("span", "review-option-text", opt));
+    }
+    if (isAnswer) li.appendChild(makeEl("span", "review-mark", "정답"));
+    else if (isMine) li.appendChild(makeEl("span", "review-mark", "내 답"));
+    opts.appendChild(li);
+  });
+  body.appendChild(opts);
+
+  const explain = makeEl("div", "review-explain");
+  explain.appendChild(makeEl("h4", null, "지우쌤 해설"));
+  explain.appendChild(makeEl("p", null, q.explanation || ""));
+  if (q.explanation_image) {
+    const srcs = Array.isArray(q.explanation_image) ? q.explanation_image : [q.explanation_image];
+    srcs.forEach((s) => explain.appendChild(makeReviewImg(s)));
+  }
+  body.appendChild(explain);
+
+  if (shouldShowPoint(q)) {
+    const point = makeEl("div", "review-explain");
+    point.appendChild(makeEl("h4", null, "합격포인트"));
+    point.appendChild(makeEl("p", null, q.point));
+    body.appendChild(point);
+  }
+
+  item.appendChild(body);
+  return item;
+}
+
+function setReviewListOpen(open) {
+  $("#result-review").classList.toggle("open", open);
+  $("#result-review-list").classList.toggle("hidden", !open);
+  $("#btn-review-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function renderResultReview() {
+  const wrap = $("#result-review");
+  const list = $("#result-review-list");
+  const targets = getReviewTargets();
+
+  list.innerHTML = "";
+  setReviewListOpen(false);
+  wrap.classList.toggle("hidden", targets.length === 0);
+  if (targets.length === 0) return;
+
+  $("#result-review-title").textContent = `틀린 문제 ${targets.length}개 정답·해설 보기`;
+  targets.forEach((t) => list.appendChild(buildReviewItem(t)));
+}
+
+/* ───────── 앱 평가 · 오류 제보 ───────── */
+
+function getStoreReviewLink() {
+  if (!isNativeApp()) return null;
+  return STORE_REVIEW_LINKS[window.Capacitor?.getPlatform?.()] || null;
+}
+
+function openStoreReview() {
+  const url = getStoreReviewLink();
+  if (!url) return;
+  // 안드로이드 market:// 는 웹뷰 이동으로 넘겨야 Play 스토어 앱이 열림
+  if (url.startsWith("market://")) window.location.href = url;
+  else window.open(url, "_blank");
+}
+
+function handleFeedbackAction(action) {
+  if (action === "rate") openStoreReview();
+  else if (action === "report") openExternalLink("cafe");
+}
+
+function renderFeedbackCard(good) {
+  const canRate = !!getStoreReviewLink();
+  let text;
+  if (good) {
+    text = canRate
+      ? "합격선 넘었어요. 앱이 도움 됐다면 별점 하나 남겨주세요."
+      : "합격선 넘었어요. 이 페이스 그대로 가면 됩니다 👍";
+  } else {
+    text = "아깝다! 틀린 문제만 다시 돌리면 금방 올라가요 💪";
+  }
+  $("#result-feedback-text").textContent = text;
+}
+
+function initFeedbackLinks() {
+  const canRate = !!getStoreReviewLink();
+  $$("[data-feedback-action]").forEach((btn) => {
+    if (btn.dataset.feedbackAction === "rate") btn.classList.toggle("hidden", !canRate);
+    btn.addEventListener("click", () => handleFeedbackAction(btn.dataset.feedbackAction));
+  });
+}
+
+/** 리뷰 요청 팝업 — 앱(iOS·안드)에서만, 결과 화면마다 표시. '오늘 다시 보지 않기' 지원 */
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function closeReviewPopup() {
+  clearTimeout(maybeShowReviewPopup._timer);
+  $("#review-overlay").classList.add("hidden");
+}
+
+function maybeShowReviewPopup(good) {
+  if (!getStoreReviewLink()) return; // 웹 제외
+  if (localStorage.getItem(LS.reviewDone) === "1") return; // 이미 리뷰하러 다녀온 사용자
+  if (localStorage.getItem(LS.reviewHideDate) === todayKey()) return;
+
+  $("#review-title").textContent = good ? "합격선 넘었어요 🎉" : "아깝다! 조금만 더 💪";
+  clearTimeout(maybeShowReviewPopup._timer);
+  maybeShowReviewPopup._timer = setTimeout(() => {
+    if (screens.result.classList.contains("active")) {
+      $("#review-overlay").classList.remove("hidden");
+    }
+  }, 800);
+}
+
+function initReviewPopup() {
+  $("#review-go").addEventListener("click", () => {
+    localStorage.setItem(LS.reviewDone, "1");
+    closeReviewPopup();
+    openStoreReview();
+  });
+  $("#review-today").addEventListener("click", () => {
+    localStorage.setItem(LS.reviewHideDate, todayKey());
+    closeReviewPopup();
+  });
+  $("#review-close").addEventListener("click", closeReviewPopup);
+  $("#review-overlay").addEventListener("click", (e) => {
+    if (e.target === $("#review-overlay")) closeReviewPopup();
+  });
 }
 
 function saveExamWrongToNoteAndGo() {
@@ -1280,7 +1774,7 @@ function initQuiz() {
     if (confirm("풀이를 중단하고 메인으로 돌아갈까요?")) {
       stopTimer();
       saveProgress();
-      showRoundSelectView();
+      returnToMenuView();
       showScreen("menu");
     }
   });
@@ -1297,11 +1791,22 @@ function initQuiz() {
 
 function initResult() {
   $("#btn-menu").addEventListener("click", () => {
+    closeReviewPopup();
     showGradeSelectView();
     showScreen("menu");
   });
 
   $("#btn-save-wrongnote").addEventListener("click", saveExamWrongToNoteAndGo);
+
+  $("#btn-focus-again").addEventListener("click", async () => {
+    if (!session.focusGrade || !session.focusSubject) return;
+    closeReviewPopup();
+    await startFocusSession(session.focusGrade, session.focusSubject);
+  });
+
+  $("#btn-review-toggle").addEventListener("click", () => {
+    setReviewListOpen($("#result-review-list").classList.contains("hidden"));
+  });
 }
 
 async function init() {
@@ -1312,10 +1817,13 @@ async function init() {
   initPatchnotes();
   initQuiz();
   initResult();
+  initExtraMenu();
+  initReviewPopup();
 
   updateAccessUI();
   initPlatformPromo();
   initChannelLinks();
+  initFeedbackLinks();
   initNotifications();
   showScreen("menu");
   showGradeSelectView();
@@ -1327,6 +1835,10 @@ function isOverlayVisible(sel) {
 }
 
 window.handleAppBackButton = function handleAppBackButton() {
+  if (isOverlayVisible("#review-overlay")) {
+    closeReviewPopup();
+    return true;
+  }
   if (isOverlayVisible("#code-modal-overlay")) {
     closeCodeModal();
     return true;
@@ -1347,12 +1859,12 @@ window.handleAppBackButton = function handleAppBackButton() {
   if (screens.quiz.classList.contains("active")) {
     stopTimer();
     saveProgress();
-    showRoundSelectView();
+    returnToMenuView();
     showScreen("menu");
     return true;
   }
   if (screens.result.classList.contains("active")) {
-    showRoundSelectView();
+    returnToMenuView();
     showScreen("menu");
     return true;
   }
@@ -1363,7 +1875,8 @@ window.handleAppBackButton = function handleAppBackButton() {
   }
   if (
     screens.menu.classList.contains("active") &&
-    !$("#round-select-view").classList.contains("hidden")
+    (!$("#round-select-view").classList.contains("hidden") ||
+      !$("#focus-select-view").classList.contains("hidden"))
   ) {
     showGradeSelectView();
     return true;
