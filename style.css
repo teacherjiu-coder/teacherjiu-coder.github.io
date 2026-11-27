@@ -949,6 +949,14 @@ body {
   transform: scale(0.98);
 }
 
+.app-notice-btn + .app-notice-btn {
+  margin-top: 0.55rem;
+}
+
+.app-notice-btn-play {
+  background: #0f9d58;
+}
+
 .support-card {
   background: var(--surface);
   border-radius: var(--radius-lg);
