@@ -9,7 +9,7 @@
       "④ Alt+F4: 시작 메뉴를 표시한다."
     ],
     "answer": 3,
-    "explanation": "Alt+Enter는 선택한 항목의 속성 대화 상자를 여는 키이므로 ③이 옳습니다. ① Alt+Print Screen은 화면 전체가 아니라 현재 활성 창만 캡처(화면 전체는 Print Screen), ② Ctrl+Esc는 시작 메뉴 열기, ④ Alt+F4는 창 닫기입니다.",
+    "explanation": "Alt+Enter는 선택한 항목의 속성 대화 상자를 여는 키이므로 ③이 옳습니다. ① Alt+Print Screen은 화면 전체가 아니라 현재 활성 창만 캡처, ② Ctrl+Esc는 시작 메뉴 열기, ④ Alt+F4는 창 닫기입니다.",
     "point": "Alt+Enter: 속성 창 / Alt+PrintScreen: 활성 창 캡처\nCtrl+Esc: 시작 메뉴 / Alt+F4: 창 닫기\n암기 팁: \"속성 보기 = Alt+Enter\"!",
     "image": null,
     "option_images": null,

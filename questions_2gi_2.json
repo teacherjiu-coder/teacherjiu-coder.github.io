@@ -153,7 +153,7 @@
       "④ 시스템을 실시간으로 감시하여 바이러스 침입을 방지하는 기능을 제공한다."
     ],
     "answer": 4,
-    "explanation": "④는 Windows Defender(백신 프로그램)에 관한 설명입니다.\n\n운영체제(OS: Windows, Mac, 리눅스 등)의 주요 기능: 자원 스케줄링, 사용자 인터페이스 제공, 데이터 및 자원 공유 기능 등",
+    "explanation": "④는 Microsoft Defender 바이러스 백신(백신 프로그램)에 관한 설명입니다.\n\n운영체제(OS: Windows, Mac, 리눅스 등)의 주요 기능: 자원 스케줄링, 사용자 인터페이스 제공, 데이터 및 자원 공유 기능 등",
     "point": "컴퓨터 일반",
     "image": null,
     "option_images": null,
@@ -265,7 +265,7 @@
       "④ 네트워크 위치에 따른 외부 연결의 차단 여부를 설정한다."
     ],
     "answer": 3,
-    "explanation": "Windows 방화벽(Windows Defender)는 외부 침입을 막아주지만 바이러스 감염을 인지하는 알림 기능은 없습니다. 새 앱을 차단할 때의 알림 기능은 있습니다.",
+    "explanation": "Microsoft Defender 방화벽([Windows 보안]-[방화벽 및 네트워크 보호])은 외부 침입을 막아 주지만 바이러스 감염을 인지하는 알림 기능은 없습니다(바이러스 검사는 Microsoft Defender 바이러스 백신의 기능). 새 앱을 차단할 때의 알림 기능은 있습니다.",
     "point": "컴퓨터 일반",
     "image": null,
     "option_images": null,
