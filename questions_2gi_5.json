@@ -83,7 +83,7 @@
     "id": 6,
     "question": "다음 중 Windows에 포함되어 있는 백신 프로그램으로 스파이웨어 및 그 밖의 원치 않는 소프트웨어로부터 컴퓨터를 보호할 수 있는 것은?",
     "options": [
-      "① Microsoft Defender 바이러스 백신(Windows Defender)",
+      "① Microsoft Defender 바이러스 백신",
       "② BitLocker",
       "③ Archive",
       "④ Malware"

@@ -2227,3 +2227,11 @@ body.is-exam-quiz .btn-settings {
   padding-right: 0.4rem;
   white-space: nowrap;
 }
+
+.promo-coupon {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e0436b;
+  text-align: right;
+}

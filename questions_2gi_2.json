@@ -21,11 +21,11 @@
     "options": [
       "① 파일의 확장자는 'WAV' 이다.",
       "② 녹음 조건에 따라 파일의 크기가 가변적이다.",
-      "③ Windows Media Player로 파일을 재생할 수 있다.",
+      "③ Windows의 [미디어 플레이어] 앱으로 파일을 재생할 수 있다.",
       "④ 음높이, 음길이, 세기 등 다양한 음악 기호가 정의되어 있다."
     ],
     "answer": 4,
-    "explanation": "음높이, 음길이, 세기 등 다양한 음악 기호가 정의된 것은 WAV가 아닌 MIDI 파일입니다.\n\nWAV 특징:\n• 확장자: WAV\n• 녹음 조건에 따라 파일 크기가 변함 (압축하지 않아 용량이 큼)\n• Windows Media Player로 재생 가능",
+    "explanation": "음높이, 음길이, 세기 등 다양한 음악 기호가 정의된 것은 WAV가 아닌 MIDI 파일입니다.\n\nWAV 특징:\n• 확장자: WAV\n• 녹음 조건에 따라 파일 크기가 변함 (압축하지 않아 용량이 큼)\n• Windows의 [미디어 플레이어] 앱으로 재생 가능",
     "point": "컴퓨터 일반",
     "image": null,
     "option_images": null,
