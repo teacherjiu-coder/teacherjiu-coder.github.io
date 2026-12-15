@@ -5,6 +5,7 @@ import { Preferences } from "@capacitor/preferences";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
+import { Purchases } from "@revenuecat/purchases-capacitor";
 
 const NOTIF = {
   dailyId: 1001,
@@ -151,9 +152,39 @@ async function applyNotificationSchedule() {
   }
 }
 
+/**
+ * 스토어 구독(RevenueCat) — 얇은 연결만 담당.
+ * 언제 부르고 무엇을 보여줄지는 루트의 paywall.js 가 결정합니다.
+ * (PAYWALL_ENABLED 가 false 면 paywall.js 가 아무것도 부르지 않습니다)
+ */
+const purchases = {
+  configure: async (apiKey) => {
+    await Purchases.configure({ apiKey });
+  },
+  getCustomerInfo: async () => (await Purchases.getCustomerInfo()).customerInfo,
+  getOfferings: () => Purchases.getOfferings(),
+  getProducts: async (productIdentifiers) =>
+    (await Purchases.getProducts({ productIdentifiers })).products,
+  purchasePackage: async (aPackage) => (await Purchases.purchasePackage({ aPackage })).customerInfo,
+  purchaseStoreProduct: async (product) =>
+    (await Purchases.purchaseStoreProduct({ product })).customerInfo,
+  restore: async () => (await Purchases.restorePurchases()).customerInfo,
+  onCustomerInfoUpdate: (callback) => Purchases.addCustomerInfoUpdateListener(callback),
+};
+
+/** 앱이 다시 앞으로 올 때마다 callback 실행 */
+function onResume(callback) {
+  App.addListener("appStateChange", ({ isActive }) => {
+    if (isActive) callback();
+  });
+}
+
 window.ComhwalNative = {
   ready: () => readyPromise,
   isNative: () => Capacitor.isNativePlatform(),
+  platform: () => Capacitor.getPlatform(),
+  purchases,
+  onResume,
   openExternal,
   mirrorKey,
   removeKey,

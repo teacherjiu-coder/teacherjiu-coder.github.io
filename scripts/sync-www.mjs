@@ -11,6 +11,8 @@ const COPY_FILES = [
   "style.css",
   "native-touch.css",
   "links.js",
+  "paywall-config.js",
+  "paywall.js",
   "pro-access.js",
   "storage-bridge.js",
   "native.bundle.js",

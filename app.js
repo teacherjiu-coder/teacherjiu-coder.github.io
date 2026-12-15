@@ -100,11 +100,21 @@ function showScreen(name) {
   Object.values(screens).forEach((el) => el.classList.remove("active"));
   screens[name].classList.add("active");
   if (name !== "quiz") document.body.classList.remove("is-exam-quiz");
-  if (window.Capacitor?.getPlatform?.() === "ios") {
+  // 구독 결제 방식에서는 코드 입력을 쓰지 않음
+  if (window.Capacitor?.getPlatform?.() === "ios" || isPaywallActive()) {
     $("#btn-access-code").classList.add("hidden");
   } else {
     $("#btn-access-code").classList.toggle("hidden", name !== "menu");
   }
+}
+
+/** 잠긴 콘텐츠를 눌렀을 때 — 구독 결제 방식이면 결제 화면, 아니면 예전 안내 토스트 */
+function handleLockedAccess() {
+  if (isPaywallActive() && window.ComhwalPaywall?.open) {
+    window.ComhwalPaywall.open();
+    return;
+  }
+  showLockToast();
 }
 
 function showLockToast() {
@@ -167,9 +177,18 @@ function selectGrade(grade) {
 /**
  * AI 20제 · 과목별 집중공략 접근 권한 — 기존 회차 잠금과 동일
  * (pro-access.js의 isRoundUnlocked 재사용: iOS 무료 / 안드·웹은 코드 등록 시 개방)
+ * 구독 결제 방식에서는 무료 회차 설정과 상관없이 구독(isPro)이 있어야 열림
  */
 function isPremiumUnlocked() {
+  if (isPaywallActive()) return isPro();
   return isRoundUnlocked("jeonggi", 2);
+}
+
+/** 랜덤 풀이(상시 전 회차에서 출제) 가능 여부 — 구독 결제 방식에서만 제한 */
+function isRandomModeUnlocked() {
+  if (!isPaywallActive()) return true;
+  if (window.PAYWALL_CONFIG?.FREE_RANDOM_MODE === true) return true;
+  return isPro();
 }
 
 function updateExtraCardLocks() {
@@ -182,6 +201,12 @@ function updateExtraCardLocks() {
 
 function updateAccessUI() {
   updateExtraCardLocks();
+  if (isPaywallActive()) {
+    $("#btn-access-code").classList.add("hidden");
+    window.ComhwalPaywall?.updateSettingsUI?.();
+    if (currentGrade) buildRoundButtons(currentGrade);
+    return;
+  }
   if (window.Capacitor?.getPlatform?.() === "ios") {
     $("#btn-access-code").classList.add("hidden");
     return;
@@ -614,7 +639,7 @@ function resetSessionForStart() {
 
 async function startAiSession() {
   if (!isPremiumUnlocked()) {
-    showLockToast();
+    handleLockedAccess();
     return;
   }
   let qs;
@@ -633,7 +658,7 @@ async function startAiSession() {
 
 async function startFocusSession(grade, subject) {
   if (!isPremiumUnlocked()) {
-    showLockToast();
+    handleLockedAccess();
     return;
   }
   let aiQs = [];
@@ -700,7 +725,7 @@ function initExtraMenu() {
 
   $("#btn-focus").addEventListener("click", () => {
     if (!isPremiumUnlocked()) {
-      showLockToast();
+      handleLockedAccess();
       return;
     }
     showFocusSelectView();
@@ -752,14 +777,14 @@ function createRoundBtn(grade, type, num) {
     : `<span class="round-lock" aria-hidden="true">🔒</span><span class="round-num">${num}회</span>`;
   btn.addEventListener("click", () => {
     if (unlocked) selectRound(grade, type, num);
-    else showLockToast();
+    else handleLockedAccess();
   });
   return btn;
 }
 
 function selectRound(grade, type, num) {
   if (!isRoundUnlocked(type, num)) {
-    showLockToast();
+    handleLockedAccess();
     return;
   }
   session.grade = grade;
@@ -803,7 +828,7 @@ async function startSession(mode, resume = false) {
   const { grade, type, num } = session.selectedRound || {};
   if (!isRoundAvailable(grade, type, num)) return;
   if (!isRoundUnlocked(type, num)) {
-    showLockToast();
+    handleLockedAccess();
     return;
   }
 
@@ -843,6 +868,10 @@ async function startSession(mode, resume = false) {
 }
 
 async function startRandomSession() {
+  if (!isRandomModeUnlocked()) {
+    handleLockedAccess();
+    return;
+  }
   const grade = currentGrade || session.grade || "2";
   try {
     await ensureSangsiPoolLoaded(grade);
@@ -1821,6 +1850,8 @@ async function init() {
   initReviewPopup();
 
   updateAccessUI();
+  // 구독 상태가 바뀌면(결제·복원·만료) 잠금 표시를 다시 그림
+  window.addEventListener("comhwal:subscription-changed", updateAccessUI);
   initPlatformPromo();
   initChannelLinks();
   initFeedbackLinks();
@@ -1835,6 +1866,10 @@ function isOverlayVisible(sel) {
 }
 
 window.handleAppBackButton = function handleAppBackButton() {
+  if (isOverlayVisible("#paywall-overlay")) {
+    window.ComhwalPaywall?.close?.();
+    return true;
+  }
   if (isOverlayVisible("#review-overlay")) {
     closeReviewPopup();
     return true;
@@ -1987,6 +2022,12 @@ function initNotifications() {
 (async function bootstrap() {
   if (window.ComhwalNative?.ready) {
     await window.ComhwalNative.ready();
+  }
+  // 첫 실행 기록 + (유료화가 켜진 앱에서만) 결제 초기화·구독 상태 확인
+  try {
+    await window.ComhwalPaywall?.init?.();
+  } catch (err) {
+    console.warn("[paywall] init 실패", err);
   }
   await init();
 })();
