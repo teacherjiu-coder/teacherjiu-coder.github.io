@@ -2524,3 +2524,21 @@ body.is-exam-quiz .btn-settings {
   width: auto;
   flex: 1 1 auto;
 }
+
+.subscription-restore-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 구독 안내 토스트는 설정 창·결제 화면보다 위에 표시 */
+#paywall-toast {
+  z-index: 1100;
+}

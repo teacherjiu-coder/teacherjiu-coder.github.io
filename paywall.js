@@ -5,6 +5,10 @@
  * - 스토어 연결(RevenueCat)은 native/main.js 의 ComhwalNative.purchases
  * - PAYWALL_ENABLED 가 false 면 첫 실행 기록만 하고 나머지는 아무것도 하지 않습니다
  * - 로컬 미리보기: http://localhost:8000/?paywall=preview (가짜 상품, 실제 결제 없음)
+ *     &platform=android  안드로이드용 안내 문구
+ *     &open=0            결제 화면을 자동으로 열지 않음
+ *     &subscribed=1      구독 중인 상태로 시작
+ *     &legacy=1          기존 iOS 사용자(무료 유지) 상태로 시작
  */
 (function () {
   const SUB_LS = {
@@ -207,6 +211,30 @@
     } catch {
       return { firstRunAt: null, existingUser: false };
     }
+  }
+
+  /** 기준일 문자열("2027-03-01")을 한국 시간 0시의 시각(ms)으로 — 비었거나 형식이 틀리면 null */
+  function legacyCutoffMs() {
+    const raw = String(cfg().IOS_FREE_IF_FIRST_RUN_BEFORE || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+    const ms = Date.parse(`${raw}T00:00:00+09:00`);
+    return Number.isFinite(ms) ? ms : null;
+  }
+
+  /**
+   * 유료화 전부터 쓰던 iOS 사용자인지 — 구독 없이 전 회차 유지.
+   * ① 첫 실행 기록이 생길 때 이미 학습 데이터가 있었거나(기록 기능이 들어가기 전부터 쓰던 사람)
+   * ② 첫 실행 날짜가 기준일(IOS_FREE_IF_FIRST_RUN_BEFORE) 이전이면 true
+   */
+  function isLegacyFreeUser() {
+    if (previewMode) return previewParams.get("legacy") === "1";
+    if (platform() !== "ios") return false;
+    const info = getInstallInfo();
+    if (info.existingUser) return true;
+    const cutoff = legacyCutoffMs();
+    if (cutoff == null || !info.firstRunAt) return false;
+    const firstRun = Date.parse(info.firstRunAt);
+    return Number.isFinite(firstRun) && firstRun < cutoff;
   }
 
   /* ───────── 상품 불러오기 ───────── */
@@ -506,6 +534,7 @@
     const unlocked = typeof isPro === "function" && isPro();
     let status = "무료 이용 중 — 유형별 무료 회차만 풀 수 있어요";
     if (subscribed) status = "구독 중 — 전 회차 이용 가능";
+    else if (isLegacyFreeUser()) status = "기존 사용자 혜택으로 전 회차 무료 이용 중";
     else if (unlocked) status = "기존 이용권으로 전 회차 이용 중";
     $("#subscription-status").textContent = status;
     $("#btn-subscribe").classList.toggle("hidden", unlocked);
@@ -585,5 +614,6 @@
     restore,
     updateSettingsUI,
     getInstallInfo,
+    isLegacyFreeUser,
   };
 })();

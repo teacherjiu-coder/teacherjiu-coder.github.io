@@ -35,7 +35,7 @@ window.PAYWALL_CONFIG = {
   BEST_PLAN: "annual",
 
   /** 결제 화면을 열었을 때 처음 선택돼 있는 상품 */
-  DEFAULT_PLAN: "monthly",
+  DEFAULT_PLAN: "annual",
 
   /** 구독 없이 풀 수 있는 회차 (유형별 회차 번호) */
   FREE_ROUNDS: {
@@ -45,6 +45,13 @@ window.PAYWALL_CONFIG = {
 
   /** 랜덤 풀이(상시 전 회차에서 출제)를 구독 없이 허용할지 */
   FREE_RANDOM_MODE: false,
+
+  /**
+   * 기존 iOS 사용자 무료 유지 기준일 — 이 날짜(한국 시간 0시) "이전"에 처음 실행한 iOS 사용자는
+   * 스위치를 켜도 구독 없이 전 회차를 계속 이용합니다. 유료화 버전 출시일을 넣으세요. 예: "2027-03-01"
+   * (첫 실행 기록이 생기기 전부터 쓰던 iOS 사용자는 이 날짜와 상관없이 항상 유지됩니다)
+   */
+  IOS_FREE_IF_FIRST_RUN_BEFORE: "",
 
   /** 예전에 코드(JW1116)로 잠금 해제한 안드로이드 사용자는 구독 없이 계속 이용하게 할지 */
   KEEP_CODE_UNLOCK: true,

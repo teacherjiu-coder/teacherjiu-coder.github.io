@@ -43,9 +43,15 @@ function isCodeUnlocked() {
   return false;
 }
 
+/** 유료화 전부터 쓰던 iOS 사용자인지 — 구독 없이 전 회차 유지 (판단은 paywall.js) */
+function isLegacyFreeUser() {
+  return window.ComhwalPaywall?.isLegacyFreeUser?.() === true;
+}
+
 function isPro() {
   if (isPaywallActive()) {
     if (hasActiveSubscription()) return true;
+    if (isLegacyFreeUser()) return true;
     return window.PAYWALL_CONFIG?.KEEP_CODE_UNLOCK === true && isCodeUnlocked();
   }
   return isCodeUnlocked();
