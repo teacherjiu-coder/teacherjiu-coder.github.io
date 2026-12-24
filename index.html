@@ -409,6 +409,22 @@
     </div>
   </div>
 
+  <!-- 유료 방식의 웹에서 잠긴 콘텐츠를 눌렀을 때 (웹에는 결제 수단이 없어 앱으로 안내) -->
+  <div id="web-locked-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="web-locked-title">
+    <div class="modal-box paid-notice-box">
+      <h3 id="web-locked-title" class="modal-title">앱에서 구독하면 전 회차가 열려요</h3>
+      <div class="paid-notice-body">
+        <p>웹에서는 상시·정기 각 1회차를 무료로 풀 수 있어요.</p>
+        <p>2회차 이상과 랜덤 풀이·과목별 집중공략·AI 기초 20제는 아이폰·안드로이드 앱에서 구독 후 이용할 수 있습니다.</p>
+      </div>
+      <div class="web-locked-links">
+        <a class="app-notice-btn" href="https://apps.apple.com/kr/app/%EC%A7%80%EC%9A%B0%EC%8C%A4-%EC%BB%B4%ED%99%9C-%ED%95%84%EA%B8%B0-%EA%B8%B0%EC%B6%9C%EB%AC%B8%EC%A0%9C-%ED%92%80%EC%9D%B4/id6782782109" target="_blank" rel="noopener">앱스토어에서 받기 (아이폰 · 아이패드)</a>
+        <a class="app-notice-btn app-notice-btn-play" href="https://play.google.com/store/apps/details?id=com.teacherjiu.comhwal" target="_blank" rel="noopener">플레이스토어에서 받기 (안드로이드)</a>
+      </div>
+      <button type="button" id="web-locked-close" class="btn btn-secondary web-locked-close">닫기</button>
+    </div>
+  </div>
+
   <!-- 유료 전환 사전 안내 (paywall-config.js 의 PAID_NOTICE_DATE 를 넣은 앱에서만 표시) -->
   <div id="paid-notice-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="paid-notice-title">
     <div class="modal-box paid-notice-box">
@@ -441,6 +457,7 @@
     <div class="paywall-box">
       <button type="button" id="paywall-close" class="paywall-close" aria-label="닫기">✕</button>
       <p id="paywall-preview-badge" class="paywall-preview-badge hidden">미리보기 · 가짜 상품과 예시 가격 (실제 결제 없음)</p>
+      <p id="paywall-context" class="paywall-context hidden"></p>
       <h3 id="paywall-title" class="paywall-title">전 회차 이용권</h3>
       <p class="paywall-sub">구독 하나로 1급·2급 모든 기출 회차와 학습 기능이 열려요</p>
       <ul class="paywall-benefits">

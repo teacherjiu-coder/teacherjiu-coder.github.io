@@ -100,21 +100,41 @@ function showScreen(name) {
   Object.values(screens).forEach((el) => el.classList.remove("active"));
   screens[name].classList.add("active");
   if (name !== "quiz") document.body.classList.remove("is-exam-quiz");
-  // 구독 결제 방식에서는 코드 입력을 쓰지 않음
-  if (window.Capacitor?.getPlatform?.() === "ios" || isPaywallActive()) {
+  // 유료 방식에서는 코드 입력을 쓰지 않음 (앱·웹 모두)
+  if (window.Capacitor?.getPlatform?.() === "ios" || isPaidMode()) {
     $("#btn-access-code").classList.add("hidden");
   } else {
     $("#btn-access-code").classList.toggle("hidden", name !== "menu");
   }
 }
 
-/** 잠긴 콘텐츠를 눌렀을 때 — 구독 결제 방식이면 결제 화면, 아니면 예전 안내 토스트 */
+/**
+ * 잠긴 콘텐츠를 눌렀을 때
+ * - 유료 방식 + 앱: 결제 화면(왜 잠겼는지 안내 문구 포함)
+ * - 유료 방식 + 웹: 앱에서 구독하라는 안내
+ * - 예전 방식: 코드 입력 안내 토스트
+ */
 function handleLockedAccess() {
   if (isPaywallActive() && window.ComhwalPaywall?.open) {
-    window.ComhwalPaywall.open();
+    window.ComhwalPaywall.open({ fromLock: true });
+    return;
+  }
+  if (isPaidMode()) {
+    $("#web-locked-overlay").classList.remove("hidden");
     return;
   }
   showLockToast();
+}
+
+function closeWebLockedNotice() {
+  $("#web-locked-overlay").classList.add("hidden");
+}
+
+function initWebLockedNotice() {
+  $("#web-locked-close").addEventListener("click", closeWebLockedNotice);
+  $("#web-locked-overlay").addEventListener("click", (e) => {
+    if (e.target === $("#web-locked-overlay")) closeWebLockedNotice();
+  });
 }
 
 function showLockToast() {
@@ -177,16 +197,16 @@ function selectGrade(grade) {
 /**
  * AI 20제 · 과목별 집중공략 접근 권한 — 기존 회차 잠금과 동일
  * (pro-access.js의 isRoundUnlocked 재사용: iOS 무료 / 안드·웹은 코드 등록 시 개방)
- * 구독 결제 방식에서는 무료 회차 설정과 상관없이 구독(isPro)이 있어야 열림
+ * 유료 방식에서는 무료 회차 설정과 상관없이 구독(isPro)이 있어야 열림
  */
 function isPremiumUnlocked() {
-  if (isPaywallActive()) return isPro();
+  if (isPaidMode()) return isPro();
   return isRoundUnlocked("jeonggi", 2);
 }
 
-/** 랜덤 풀이(상시 전 회차에서 출제) 가능 여부 — 구독 결제 방식에서만 제한 */
+/** 랜덤 풀이(상시 전 회차에서 출제) 가능 여부 — 유료 방식에서만 제한 */
 function isRandomModeUnlocked() {
-  if (!isPaywallActive()) return true;
+  if (!isPaidMode()) return true;
   if (window.PAYWALL_CONFIG?.FREE_RANDOM_MODE === true) return true;
   return isPro();
 }
@@ -201,7 +221,7 @@ function updateExtraCardLocks() {
 
 function updateAccessUI() {
   updateExtraCardLocks();
-  if (isPaywallActive()) {
+  if (isPaidMode()) {
     $("#btn-access-code").classList.add("hidden");
     window.ComhwalPaywall?.updateSettingsUI?.();
     if (currentGrade) buildRoundButtons(currentGrade);
@@ -1712,6 +1732,7 @@ function submitAccessCode() {
 }
 
 function initAccessCode() {
+  initWebLockedNotice();
   bindCodeInputMask();
   $("#btn-access-code").addEventListener("click", () => {
     if (isPro()) return;
@@ -1868,6 +1889,10 @@ function isOverlayVisible(sel) {
 window.handleAppBackButton = function handleAppBackButton() {
   if (isOverlayVisible("#paywall-overlay")) {
     window.ComhwalPaywall?.close?.();
+    return true;
+  }
+  if (isOverlayVisible("#web-locked-overlay")) {
+    closeWebLockedNotice();
     return true;
   }
   if (isOverlayVisible("#paid-notice-overlay")) {

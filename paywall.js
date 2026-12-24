@@ -8,6 +8,7 @@
  *     &platform=android  안드로이드용 안내 문구
  *     &open=0            결제 화면을 자동으로 열지 않음
  *     &subscribed=1      구독 중인 상태로 시작
+ *     &existing=1        예전부터 쓰던 사용자가 잠긴 회차를 처음 눌렀을 때의 안내 문구 보기
  * - 유료 전환 안내 팝업 미리보기: http://localhost:8000/?notice=2027-03-01
  *     &platform=android  안드로이드용 문구,  &code=1  코드로 해제한 안드로이드 사용자용 문구
  */
@@ -20,6 +21,16 @@
   const FIRST_RUN_LS = {
     at: "comhwal_first_run_at",
     existing: "comhwal_existing_user",
+  };
+
+  /** 예전부터 쓰던 사용자에게 "구독제로 바뀌었어요" 안내를 한 번 보여 줬는지 */
+  const INTRO_LS = "comhwal_paywall_intro_seen";
+
+  /** 잠긴 콘텐츠를 눌러 결제 화면이 열렸을 때 맨 위에 보이는 안내 */
+  const CONTEXT_TEXT = {
+    changed:
+      "앱이 구독제로 바뀌었어요. 상시·정기 각 1회차는 계속 무료이고, 나머지 회차와 학습 기능은 구독 후 이용할 수 있어요.",
+    locked: "구독 후 이용할 수 있는 콘텐츠예요. 상시·정기 각 1회차는 무료로 풀 수 있어요.",
   };
 
   /** 결제 화면에 보이는 순서 */
@@ -182,6 +193,7 @@
       const ignore = new Set([
         FIRST_RUN_LS.at,
         FIRST_RUN_LS.existing,
+        INTRO_LS,
         SUB_LS.active,
         SUB_LS.checkedAt,
         "comhwal_notif_permission_asked",
@@ -536,10 +548,32 @@
     return Boolean(overlay && !overlay.classList.contains("hidden"));
   }
 
-  function open() {
+  /** 잠긴 콘텐츠를 눌러서 열렸을 때의 안내 문구 — 설정의 [구독하기]로 열면 빈 문자열 */
+  function contextText(fromLock) {
+    if (!fromLock) return "";
+    if (previewMode) return previewParams.get("existing") === "1" ? CONTEXT_TEXT.changed : CONTEXT_TEXT.locked;
+    try {
+      // 예전부터 쓰던 사용자가 처음 잠긴 콘텐츠를 눌렀을 때만 "바뀌었어요" 안내
+      if (getInstallInfo().existingUser && localStorage.getItem(INTRO_LS) !== "1") {
+        localStorage.setItem(INTRO_LS, "1");
+        return CONTEXT_TEXT.changed;
+      }
+    } catch {
+      /* 저장 실패 시 기본 문구 */
+    }
+    return CONTEXT_TEXT.locked;
+  }
+
+  function open(options) {
     if (!active()) return;
     const overlay = $("#paywall-overlay");
     if (!overlay) return;
+    const context = $("#paywall-context");
+    if (context) {
+      const text = contextText(options?.fromLock === true);
+      context.textContent = text;
+      context.classList.toggle("hidden", !text);
+    }
     $("#paywall-legal").textContent = LEGAL_TEXT[platform()] || LEGAL_TEXT.ios;
     $("#paywall-preview-badge").classList.toggle("hidden", !previewMode);
     overlay.classList.remove("hidden");
@@ -653,7 +687,7 @@
       });
     });
 
-    $("#btn-subscribe").addEventListener("click", open);
+    $("#btn-subscribe").addEventListener("click", () => open());
     $("#btn-restore-purchases").addEventListener("click", restore);
     $("#btn-manage-subscription").addEventListener("click", () => {
       openLink(managementURL || MANAGE_URLS[platform()] || MANAGE_URLS.ios);
@@ -672,7 +706,7 @@
     }
 
     if (previewMode) {
-      if (previewParams.get("open") !== "0") open();
+      if (previewParams.get("open") !== "0") open({ fromLock: true });
       return;
     }
 
