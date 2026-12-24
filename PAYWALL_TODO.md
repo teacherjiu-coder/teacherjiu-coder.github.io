@@ -41,9 +41,9 @@
 - [x] 가짜 스토어로 자동 검증 통과
 
 ### 남은 것 (순서대로)
-- [ ] 1. **안드로이드 빌드를 내부 테스트에 올려 구독 메뉴 열기** — 맥 (스위치 꺼진 빌드)
-- [ ] 2. 스토어 구독 상품 등록 — 선생님 (값은 `PAYWALL_STORE_COPY.md`). 애플은 1번과 상관없이 바로 가능
-- [ ] 3. RevenueCat 상품·권한·오퍼링 연결 — 선생님 (대시보드)
+- [x] 1. 안드로이드 빌드를 내부 테스트에 올려 구독 메뉴 열기 — 1.2.0 (8) 내부 테스트 출시 완료
+- [x] 2. 스토어 구독 상품 등록 — 애플 `comhwal_pro_monthly` ₩4,900 · `comhwal_pro_3month` ₩9,900 / 구글 `comhwal_pro`의 `monthly` ₩4,900 · `three-month` ₩9,900 활성
+- [ ] 3. **RevenueCat 상품·권한·오퍼링 연결** — 선생님 (대시보드) ← 지금 여기
 - [ ] 4. 키를 맥에 넣기 — 선생님 (채팅에 붙여넣지 않음)
 - [ ] 5. 테스트 빌드에서만 스위치 켜고 샌드박스 테스트(월·연 구매, 복원, 만료 후 잠금) — 맥·기기
 - [ ] 6. 약관 날짜 확정
@@ -95,7 +95,7 @@ npm run cap:android
 
 입력할 값은 전부 **`PAYWALL_STORE_COPY.md` 1·2번**에 복붙용으로 있습니다. 상품 ID는 한 번 만들면 못 바꿉니다.
 
-- **iOS**: 구독 그룹 1개 + 구독 2개(`comhwal_pro_monthly`, `comhwal_pro_3month`). 예전에 만든 `comhwal_pro_yearly`는 삭제하거나 판매에서 제거합니다.
+- **iOS**: 구독 그룹 1개 + 구독 2개(`comhwal_pro_monthly`, `comhwal_pro_3month`). 예전에 만든 `comhwal_pro_yearly`는 남겨 두되 심사에 넣지 않고, RevenueCat에도 연결하지 않습니다(구글의 `yearly` 요금제는 비활성).
 - **안드로이드**: 구독 1개(`comhwal_pro`) + 기본 요금제 2개(`monthly`, `three-month`). 1번 빌드가 올라간 뒤에 메뉴가 열립니다.
 
 ## 3. RevenueCat 설정 (프로젝트 "지우쌤 컴활 필기")
