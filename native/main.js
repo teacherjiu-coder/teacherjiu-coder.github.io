@@ -172,6 +172,13 @@ const purchases = {
   onCustomerInfoUpdate: (callback) => Purchases.addCustomerInfoUpdateListener(callback),
 };
 
+/**
+ * RevenueCat 공개 SDK 키 — 빌드할 때 scripts/build-native.mjs 가 넣어 줍니다.
+ * (paywall-keys.local.json 또는 환경 변수. 저장소에는 올리지 않습니다)
+ */
+/* global __RC_KEY_IOS__, __RC_KEY_ANDROID__ */
+const revenueCatKeys = { ios: __RC_KEY_IOS__, android: __RC_KEY_ANDROID__ };
+
 /** 앱이 다시 앞으로 올 때마다 callback 실행 */
 function onResume(callback) {
   App.addListener("appStateChange", ({ isActive }) => {
@@ -184,6 +191,7 @@ window.ComhwalNative = {
   isNative: () => Capacitor.isNativePlatform(),
   platform: () => Capacitor.getPlatform(),
   purchases,
+  revenueCatKey: () => revenueCatKeys[Capacitor.getPlatform()] || "",
   onResume,
   openExternal,
   mirrorKey,

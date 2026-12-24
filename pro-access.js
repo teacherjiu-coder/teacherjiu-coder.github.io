@@ -25,7 +25,7 @@ function hasActiveSubscription() {
   return window.ComhwalPaywall?.isSubscribed?.() === true;
 }
 
-/** 코드 입력으로 잠금 해제된 상태인지 (예전 방식) */
+/** 코드 입력으로 잠금 해제된 상태인지 (예전 방식 — 구독 결제가 켜진 앱에서는 쓰이지 않음) */
 function isCodeUnlocked() {
   if (localStorage.getItem(PRO_LS.pro) === "true") return true;
 
@@ -43,17 +43,9 @@ function isCodeUnlocked() {
   return false;
 }
 
-/** 유료화 전부터 쓰던 iOS 사용자인지 — 구독 없이 전 회차 유지 (판단은 paywall.js) */
-function isLegacyFreeUser() {
-  return window.ComhwalPaywall?.isLegacyFreeUser?.() === true;
-}
-
 function isPro() {
-  if (isPaywallActive()) {
-    if (hasActiveSubscription()) return true;
-    if (isLegacyFreeUser()) return true;
-    return window.PAYWALL_CONFIG?.KEEP_CODE_UNLOCK === true && isCodeUnlocked();
-  }
+  // 구독 결제 방식에서는 구독만 인정 — 기존 사용자·코드 해제 사용자 예외 없음
+  if (isPaywallActive()) return hasActiveSubscription();
   return isCodeUnlocked();
 }
 

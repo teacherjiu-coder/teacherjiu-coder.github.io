@@ -26,6 +26,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+paywall-keys.local.json
 
 # Capacitor — 빌드·동기화 산출물
 www/

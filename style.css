@@ -2542,3 +2542,24 @@ body.is-exam-quiz .btn-settings {
 #paywall-toast {
   z-index: 1100;
 }
+
+/* 유료 전환 사전 안내 */
+.paid-notice-box {
+  word-break: keep-all;
+}
+
+.paid-notice-body {
+  margin-bottom: 1.25rem;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.paid-notice-body p {
+  margin: 0 0 0.6rem;
+}
+
+.paid-notice-body p:last-child {
+  margin-bottom: 0;
+}

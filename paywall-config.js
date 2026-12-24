@@ -1,5 +1,6 @@
 /**
  * 유료 구독(페이월) 설정 — 유료화할 때 고치는 파일은 이것 하나입니다.
+ * (RevenueCat 키만 예외: 저장소 밖의 paywall-keys.local.json)
  * 남은 순서는 PAYWALL_TODO.md 참고.
  *
  * PAYWALL_ENABLED 가 false 면 앱은 예전과 똑같이 동작합니다.
@@ -11,9 +12,11 @@ window.PAYWALL_CONFIG = {
   /** 유료화 스위치 */
   PAYWALL_ENABLED: false,
 
-  /** RevenueCat 공개 SDK 키 (대시보드 → Project settings → API keys) */
-  REVENUECAT_API_KEY_IOS: "", // appl_ 로 시작
-  REVENUECAT_API_KEY_ANDROID: "", // goog_ 로 시작
+  /*
+   * RevenueCat 키는 이 파일에 적지 않습니다 (이 파일은 웹에 그대로 공개됩니다).
+   * 빌드하는 컴퓨터의 paywall-keys.local.json 에 넣으면 앱 번들에만 들어갑니다.
+   * 양식: paywall-keys.example.json
+   */
 
   /** RevenueCat 권한(Entitlement) 이름 */
   ENTITLEMENT_ID: "pro",
@@ -46,15 +49,18 @@ window.PAYWALL_CONFIG = {
   /** 랜덤 풀이(상시 전 회차에서 출제)를 구독 없이 허용할지 */
   FREE_RANDOM_MODE: false,
 
-  /**
-   * 기존 iOS 사용자 무료 유지 기준일 — 이 날짜(한국 시간 0시) "이전"에 처음 실행한 iOS 사용자는
-   * 스위치를 켜도 구독 없이 전 회차를 계속 이용합니다. 유료화 버전 출시일을 넣으세요. 예: "2027-03-01"
-   * (첫 실행 기록이 생기기 전부터 쓰던 iOS 사용자는 이 날짜와 상관없이 항상 유지됩니다)
+  /*
+   * 기존 사용자 예외는 없습니다. 스위치를 켜면 예전부터 쓰던 iOS 사용자도,
+   * 코드(JW1116)로 잠금 해제한 안드로이드 사용자도 구독해야 무료 회차 밖을 풀 수 있습니다.
    */
-  IOS_FREE_IF_FIRST_RUN_BEFORE: "",
 
-  /** 예전에 코드(JW1116)로 잠금 해제한 안드로이드 사용자는 구독 없이 계속 이용하게 할지 */
-  KEEP_CODE_UNLOCK: true,
+  /**
+   * 유료 전환 예정일 — 날짜를 넣으면 그날(한국 시간 0시) 전까지 앱에서 안내 팝업을 띄웁니다.
+   * 예: "2027-03-01". 비워 두면 안내를 띄우지 않습니다.
+   * 스위치(PAYWALL_ENABLED)가 꺼진 iOS·안드로이드 앱에서만 뜨고, 웹에서는 뜨지 않습니다.
+   * 안내 문구는 무료 범위를 "상시·정기 각 1회차"로 적어 두었습니다 — FREE_ROUNDS 를 바꾸면 paywall.js 의 문구도 고치세요.
+   */
+  PAID_NOTICE_DATE: "",
 
   /** 결제 화면 하단 링크 */
   TERMS_URL: "https://teacherjiu-coder.github.io/terms.html",

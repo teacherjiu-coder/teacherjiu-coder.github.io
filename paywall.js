@@ -1,5 +1,5 @@
 /**
- * 유료 구독(페이월) — 구독 상태 캐시 · 결제 화면 · 첫 실행 기록
+ * 유료 구독(페이월) — 구독 상태 캐시 · 결제 화면 · 첫 실행 기록 · 유료 전환 사전 안내
  *
  * - 설정값은 paywall-config.js, 잠금 판단은 pro-access.js
  * - 스토어 연결(RevenueCat)은 native/main.js 의 ComhwalNative.purchases
@@ -8,7 +8,8 @@
  *     &platform=android  안드로이드용 안내 문구
  *     &open=0            결제 화면을 자동으로 열지 않음
  *     &subscribed=1      구독 중인 상태로 시작
- *     &legacy=1          기존 iOS 사용자(무료 유지) 상태로 시작
+ * - 유료 전환 안내 팝업 미리보기: http://localhost:8000/?notice=2027-03-01
+ *     &platform=android  안드로이드용 문구,  &code=1  코드로 해제한 안드로이드 사용자용 문구
  */
 (function () {
   const SUB_LS = {
@@ -172,7 +173,7 @@
     }
   }
 
-  /* ───────── 첫 실행 기록 (기존 설치자 구분용) ───────── */
+  /* ───────── 첫 실행 기록 (기록만 함 — 잠금 판단에는 쓰지 않음) ───────── */
 
   function recordFirstRun() {
     try {
@@ -213,28 +214,125 @@
     }
   }
 
-  /** 기준일 문자열("2027-03-01")을 한국 시간 0시의 시각(ms)으로 — 비었거나 형식이 틀리면 null */
-  function legacyCutoffMs() {
-    const raw = String(cfg().IOS_FREE_IF_FIRST_RUN_BEFORE || "").trim();
+  /* ───────── 유료 전환 사전 안내 (스위치를 켜기 전 버전에서 띄우는 팝업) ───────── */
+
+  const NOTICE_LS = {
+    hide: "comhwal_paid_notice_hide", // "다시 보지 않기"를 누른 예정일
+    seen: "comhwal_paid_notice_seen", // 마지막으로 보여 준 날 (하루 한 번)
+  };
+
+  /** 내 컴퓨터(localhost)에서 ?notice=2027-03-01 로 열면 안내 팝업 미리보기 */
+  const noticePreviewDate = (() => {
+    const raw = previewParams.get("notice");
+    if (!raw || window.Capacitor?.isNativePlatform?.() === true) return null;
+    const host = window.location.hostname;
+    return host === "localhost" || host === "127.0.0.1" ? raw : null;
+  })();
+
+  /** 예정일("2027-03-01")을 한국 시간 0시 기준으로 — 비었거나 형식이 틀리면 null */
+  function noticeDate() {
+    const raw = String(noticePreviewDate || cfg().PAID_NOTICE_DATE || "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
     const ms = Date.parse(`${raw}T00:00:00+09:00`);
-    return Number.isFinite(ms) ? ms : null;
+    if (!Number.isFinite(ms)) return null;
+    const [year, month, day] = raw.split("-").map(Number);
+    return { raw, ms, label: `${year}년 ${month}월 ${day}일` };
   }
 
-  /**
-   * 유료화 전부터 쓰던 iOS 사용자인지 — 구독 없이 전 회차 유지.
-   * ① 첫 실행 기록이 생길 때 이미 학습 데이터가 있었거나(기록 기능이 들어가기 전부터 쓰던 사람)
-   * ② 첫 실행 날짜가 기준일(IOS_FREE_IF_FIRST_RUN_BEFORE) 이전이면 true
-   */
-  function isLegacyFreeUser() {
-    if (previewMode) return previewParams.get("legacy") === "1";
-    if (platform() !== "ios") return false;
-    const info = getInstallInfo();
-    if (info.existingUser) return true;
-    const cutoff = legacyCutoffMs();
-    if (cutoff == null || !info.firstRunAt) return false;
-    const firstRun = Date.parse(info.firstRunAt);
-    return Number.isFinite(firstRun) && firstRun < cutoff;
+  function localDateKey() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function shouldShowNotice() {
+    const date = noticeDate();
+    if (!date || previewMode) return false;
+    if (noticePreviewDate) return true;
+    if (cfg().PAYWALL_ENABLED === true) return false;
+    const p = window.Capacitor?.getPlatform?.();
+    if (p !== "ios" && p !== "android") return false;
+    if (Date.now() >= date.ms) return false;
+    try {
+      if (localStorage.getItem(NOTICE_LS.hide) === date.raw) return false;
+      if (localStorage.getItem(NOTICE_LS.seen) === localDateKey()) return false;
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  /** 지금 쓰는 방식에 따라 달라지는 안내 문구 — 가격은 적지 않습니다(스토어 값만 사용) */
+  function noticeLines(label) {
+    const p = noticePreviewDate
+      ? previewParams.get("platform") === "android"
+        ? "android"
+        : "ios"
+      : window.Capacitor?.getPlatform?.();
+    if (p === "ios") {
+      return [
+        `지금은 모든 회차를 무료로 풀 수 있지만, ${label}부터는 상시·정기 각 1회차만 무료입니다.`,
+        "나머지 회차와 랜덤 풀이·과목별 집중공략·AI 기초 20제는 구독(월간·연간) 후 이용할 수 있어요.",
+        "그 전까지는 지금처럼 자유롭게 이용하세요.",
+      ];
+    }
+    const codeUser = noticePreviewDate
+      ? previewParams.get("code") === "1"
+      : typeof isCodeUnlocked === "function" && isCodeUnlocked();
+    if (codeUser) {
+      return [
+        `코드를 입력해 이용 중인 분도 ${label}부터는 앱에서 구독해야 2회차 이상을 풀 수 있습니다.`,
+        "랜덤 풀이·과목별 집중공략·AI 기초 20제도 구독(월간·연간) 후 이용할 수 있어요.",
+        "상시·정기 각 1회차는 계속 무료이고, 그 전까지는 지금처럼 이용하세요.",
+      ];
+    }
+    return [
+      `${label}부터 랜덤 풀이는 구독(월간·연간) 후 이용할 수 있습니다.`,
+      "2회차 이상과 과목별 집중공략·AI 기초 20제도 그날부터 앱에서 구독으로 열 수 있어요.",
+      "상시·정기 각 1회차는 계속 무료입니다.",
+    ];
+  }
+
+  function closeNotice() {
+    $("#paid-notice-overlay")?.classList.add("hidden");
+  }
+
+  function maybeShowNotice() {
+    const overlay = $("#paid-notice-overlay");
+    if (!overlay || !shouldShowNotice()) return;
+    const date = noticeDate();
+    $("#paid-notice-title").textContent = `${date.label}부터 구독제로 바뀝니다`;
+    const body = $("#paid-notice-body");
+    body.innerHTML = "";
+    for (const line of noticeLines(date.label)) body.appendChild(el("p", null, line));
+    overlay.classList.remove("hidden");
+    if (!noticePreviewDate) {
+      try {
+        localStorage.setItem(NOTICE_LS.seen, localDateKey());
+      } catch {
+        /* 저장 실패 시 다음 실행 때 다시 보여 줌 */
+      }
+    }
+  }
+
+  function bindNoticeUI() {
+    const overlay = $("#paid-notice-overlay");
+    if (!overlay) return;
+    $("#paid-notice-ok").addEventListener("click", closeNotice);
+    $("#paid-notice-never").addEventListener("click", () => {
+      const date = noticeDate();
+      if (date && !noticePreviewDate) {
+        try {
+          localStorage.setItem(NOTICE_LS.hide, date.raw);
+        } catch {
+          /* 저장 실패는 무시 */
+        }
+      }
+      closeNotice();
+    });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeNotice();
+    });
   }
 
   /* ───────── 상품 불러오기 ───────── */
@@ -531,19 +629,17 @@
     if (!on) return;
 
     const subscribed = isSubscribed();
-    const unlocked = typeof isPro === "function" && isPro();
-    let status = "무료 이용 중 — 유형별 무료 회차만 풀 수 있어요";
-    if (subscribed) status = "구독 중 — 전 회차 이용 가능";
-    else if (isLegacyFreeUser()) status = "기존 사용자 혜택으로 전 회차 무료 이용 중";
-    else if (unlocked) status = "기존 이용권으로 전 회차 이용 중";
-    $("#subscription-status").textContent = status;
-    $("#btn-subscribe").classList.toggle("hidden", unlocked);
+    $("#subscription-status").textContent = subscribed
+      ? "구독 중 — 전 회차 이용 가능"
+      : "무료 이용 중 — 유형별 무료 회차만 풀 수 있어요";
+    $("#btn-subscribe").classList.toggle("hidden", subscribed);
     $("#btn-manage-subscription").classList.toggle("hidden", !subscribed);
   }
 
   function bindUI() {
     if (uiBound || !$("#paywall-overlay")) return;
     uiBound = true;
+    bindNoticeUI();
 
     $("#paywall-close").addEventListener("click", close);
     $("#paywall-overlay").addEventListener("click", (e) => {
@@ -570,7 +666,10 @@
     recordFirstRun();
     bindUI();
     updateSettingsUI();
-    if (!active()) return;
+    if (!active()) {
+      maybeShowNotice();
+      return;
+    }
 
     if (previewMode) {
       if (previewParams.get("open") !== "0") open();
@@ -578,9 +677,10 @@
     }
 
     const api = window.ComhwalNative?.purchases;
-    const apiKey = platform() === "ios" ? cfg().REVENUECAT_API_KEY_IOS : cfg().REVENUECAT_API_KEY_ANDROID;
+    // 키는 저장소에 없고, 빌드할 때 앱 번들에만 들어갑니다 (paywall-keys.local.json)
+    const apiKey = window.ComhwalNative?.revenueCatKey?.() || "";
     if (!api || !apiKey) {
-      console.warn("[paywall] RevenueCat API 키가 비어 있어 결제를 사용할 수 없습니다 (paywall-config.js)");
+      console.warn("[paywall] RevenueCat 키가 없어 결제를 사용할 수 없습니다 (paywall-keys.local.json 을 넣고 다시 빌드)");
       return;
     }
 
@@ -614,6 +714,6 @@
     restore,
     updateSettingsUI,
     getInstallInfo,
-    isLegacyFreeUser,
+    closeNotice,
   };
 })();

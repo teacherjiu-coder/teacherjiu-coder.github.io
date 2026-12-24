@@ -1870,6 +1870,10 @@ window.handleAppBackButton = function handleAppBackButton() {
     window.ComhwalPaywall?.close?.();
     return true;
   }
+  if (isOverlayVisible("#paid-notice-overlay")) {
+    window.ComhwalPaywall?.closeNotice?.();
+    return true;
+  }
   if (isOverlayVisible("#review-overlay")) {
     closeReviewPopup();
     return true;
