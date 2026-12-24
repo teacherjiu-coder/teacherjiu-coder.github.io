@@ -1,5 +1,5 @@
 /**
- * 유료 구독(페이월) — 구독 상태 캐시 · 결제 화면 · 첫 실행 기록 · 유료 전환 사전 안내
+ * 유료 구독(페이월) — 구독 상태 캐시 · 결제 화면 · 첫 실행 기록 · 유료 전환 안내 팝업
  *
  * - 설정값은 paywall-config.js, 잠금 판단은 pro-access.js
  * - 스토어 연결(RevenueCat)은 native/main.js 의 ComhwalNative.purchases
@@ -8,9 +8,8 @@
  *     &platform=android  안드로이드용 안내 문구
  *     &open=0            결제 화면을 자동으로 열지 않음
  *     &subscribed=1      구독 중인 상태로 시작
- *     &existing=1        예전부터 쓰던 사용자가 잠긴 회차를 처음 눌렀을 때의 안내 문구 보기
- * - 유료 전환 안내 팝업 미리보기: http://localhost:8000/?notice=2027-03-01
- *     &platform=android  안드로이드용 문구,  &code=1  코드로 해제한 안드로이드 사용자용 문구
+ *     &intro=1           유료 전환 안내 팝업(유료 버전을 처음 열 때 한 번 뜨는 것) 보기
+ *     &date=2027-03-01   안내 팝업에 넣을 날짜 (비우면 날짜 없는 문구)
  */
 (function () {
   const SUB_LS = {
@@ -23,20 +22,16 @@
     existing: "comhwal_existing_user",
   };
 
-  /** 예전부터 쓰던 사용자에게 "구독제로 바뀌었어요" 안내를 한 번 보여 줬는지 */
-  const INTRO_LS = "comhwal_paywall_intro_seen";
+  /** 유료 전환 안내 팝업을 이미 보여 줬는지 (유료 버전을 처음 열 때 한 번만) */
+  const INTRO_LS = "comhwal_paid_intro_seen";
 
   /** 잠긴 콘텐츠를 눌러 결제 화면이 열렸을 때 맨 위에 보이는 안내 */
-  const CONTEXT_TEXT = {
-    changed:
-      "앱이 구독제로 바뀌었어요. 상시·정기 각 1회차는 계속 무료이고, 나머지 회차와 학습 기능은 구독 후 이용할 수 있어요.",
-    locked: "구독 후 이용할 수 있는 콘텐츠예요. 상시·정기 각 1회차는 무료로 풀 수 있어요.",
-  };
+  const CONTEXT_TEXT = "구독 후 이용할 수 있는 콘텐츠예요. 상시·정기 각 1회차는 무료로 풀 수 있어요.";
 
   /** 결제 화면에 보이는 순서 */
   const PLANS = [
-    { key: "monthly", label: "월 구독", period: "매월 자동 결제", packageType: "MONTHLY" },
-    { key: "annual", label: "연간 구독", period: "1년마다 자동 결제", packageType: "ANNUAL" },
+    { key: "monthly", label: "1개월 구독", period: "매월 자동 결제", packageType: "MONTHLY", months: 1 },
+    { key: "threeMonth", label: "3개월 구독", period: "3개월마다 자동 결제", packageType: "THREE_MONTH", months: 3 },
   ];
 
   const MANAGE_URLS = {
@@ -88,8 +83,8 @@
       return {
         current: {
           availablePackages: [
-            mockPackage("MONTHLY", "preview_monthly", 5000, "₩5,000", "₩5,000"),
-            mockPackage("ANNUAL", "preview_annual", 25000, "₩25,000", "₩2,083"),
+            mockPackage("MONTHLY", "preview_monthly", 4900, "₩4,900", "₩4,900"),
+            mockPackage("THREE_MONTH", "preview_three_month", 9900, "₩9,900", "₩3,300"),
           ],
         },
       };
@@ -226,124 +221,106 @@
     }
   }
 
-  /* ───────── 유료 전환 사전 안내 (스위치를 켜기 전 버전에서 띄우는 팝업) ───────── */
+  /* ───────── 유료 전환 안내 팝업 (유료 버전을 처음 열 때 한 번, 구독 중이면 안 뜸) ───────── */
 
-  const NOTICE_LS = {
-    hide: "comhwal_paid_notice_hide", // "다시 보지 않기"를 누른 예정일
-    seen: "comhwal_paid_notice_seen", // 마지막으로 보여 준 날 (하루 한 번)
-  };
-
-  /** 내 컴퓨터(localhost)에서 ?notice=2027-03-01 로 열면 안내 팝업 미리보기 */
-  const noticePreviewDate = (() => {
-    const raw = previewParams.get("notice");
-    if (!raw || window.Capacitor?.isNativePlatform?.() === true) return null;
-    const host = window.location.hostname;
-    return host === "localhost" || host === "127.0.0.1" ? raw : null;
-  })();
-
-  /** 예정일("2027-03-01")을 한국 시간 0시 기준으로 — 비었거나 형식이 틀리면 null */
-  function noticeDate() {
-    const raw = String(noticePreviewDate || cfg().PAID_NOTICE_DATE || "").trim();
+  /** 안내에 넣을 날짜 — 설정값 PAID_NOTICE_DATE("2027-03-01"). 비었거나 형식이 틀리면 null */
+  function introDateLabel() {
+    const raw = String((previewMode ? previewParams.get("date") : cfg().PAID_NOTICE_DATE) || "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-    const ms = Date.parse(`${raw}T00:00:00+09:00`);
-    if (!Number.isFinite(ms)) return null;
     const [year, month, day] = raw.split("-").map(Number);
-    return { raw, ms, label: `${year}년 ${month}월 ${day}일` };
+    return `${year}년 ${month}월 ${day}일`;
   }
 
-  function localDateKey() {
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function withTimeout(promise, ms) {
+    return Promise.race([promise, delay(ms).then(() => null)]);
   }
 
-  function shouldShowNotice() {
-    const date = noticeDate();
-    if (!date || previewMode) return false;
-    if (noticePreviewDate) return true;
-    if (cfg().PAYWALL_ENABLED === true) return false;
-    const p = window.Capacitor?.getPlatform?.();
-    if (p !== "ios" && p !== "android") return false;
-    if (Date.now() >= date.ms) return false;
-    try {
-      if (localStorage.getItem(NOTICE_LS.hide) === date.raw) return false;
-      if (localStorage.getItem(NOTICE_LS.seen) === localDateKey()) return false;
-    } catch {
-      return false;
-    }
-    return true;
-  }
-
-  /** 지금 쓰는 방식에 따라 달라지는 안내 문구 — 가격은 적지 않습니다(스토어 값만 사용) */
-  function noticeLines(label) {
-    const p = noticePreviewDate
-      ? previewParams.get("platform") === "android"
-        ? "android"
-        : "ios"
-      : window.Capacitor?.getPlatform?.();
-    if (p === "ios") {
-      return [
-        `지금은 모든 회차를 무료로 풀 수 있지만, ${label}부터는 상시·정기 각 1회차만 무료입니다.`,
-        "나머지 회차와 랜덤 풀이·과목별 집중공략·AI 기초 20제는 구독(월간·연간) 후 이용할 수 있어요.",
-        "그 전까지는 지금처럼 자유롭게 이용하세요.",
-      ];
-    }
-    const codeUser = noticePreviewDate
-      ? previewParams.get("code") === "1"
-      : typeof isCodeUnlocked === "function" && isCodeUnlocked();
-    if (codeUser) {
-      return [
-        `코드를 입력해 이용 중인 분도 ${label}부터는 앱에서 구독해야 2회차 이상을 풀 수 있습니다.`,
-        "랜덤 풀이·과목별 집중공략·AI 기초 20제도 구독(월간·연간) 후 이용할 수 있어요.",
-        "상시·정기 각 1회차는 계속 무료이고, 그 전까지는 지금처럼 이용하세요.",
-      ];
-    }
-    return [
-      `${label}부터 랜덤 풀이는 구독(월간·연간) 후 이용할 수 있습니다.`,
-      "2회차 이상과 과목별 집중공략·AI 기초 20제도 그날부터 앱에서 구독으로 열 수 있어요.",
-      "상시·정기 각 1회차는 계속 무료입니다.",
-    ];
-  }
-
-  function closeNotice() {
+  function closeIntro() {
     $("#paid-notice-overlay")?.classList.add("hidden");
   }
 
-  function maybeShowNotice() {
-    const overlay = $("#paid-notice-overlay");
-    if (!overlay || !shouldShowNotice()) return;
-    const date = noticeDate();
-    $("#paid-notice-title").textContent = `${date.label}부터 구독제로 바뀝니다`;
+  function renderIntro(list) {
+    const label = introDateLabel();
     const body = $("#paid-notice-body");
     body.innerHTML = "";
-    for (const line of noticeLines(date.label)) body.appendChild(el("p", null, line));
-    overlay.classList.remove("hidden");
-    if (!noticePreviewDate) {
+    body.appendChild(
+      el(
+        "p",
+        null,
+        label
+          ? `${label}부터 전 회차 문제풀이는 구독으로 이용하실 수 있어요.`
+          : "이제 전 회차 문제풀이는 구독으로 이용하실 수 있어요."
+      )
+    );
+    // 가격은 스토어에서 받아온 값만 — 못 받아오면 가격 줄을 빼고 보여 줍니다
+    if (list && list.length > 0) {
+      const prices = el("ul", "paid-notice-prices");
+      for (const plan of list) {
+        const discount = discountPercent(plan, list);
+        const text = `${plan.label} ${plan.product?.priceString || ""}${discount ? ` (${discount}% 할인)` : ""}`;
+        prices.appendChild(el("li", null, text));
+      }
+      body.appendChild(prices);
+    }
+    body.appendChild(el("p", null, "구독 하나로 1급·2급 전 회차, 랜덤 풀이까지 모두 열립니다."));
+    body.appendChild(el("p", null, "상시·정기 각 1회차는 구독 없이도 계속 무료예요."));
+  }
+
+  /** refreshed: 앱 시작 때 돌린 구독 확인(Promise) — 끝난 뒤에 구독 여부를 봅니다 */
+  async function maybeShowIntro(refreshed) {
+    const overlay = $("#paid-notice-overlay");
+    if (!overlay || !active()) return;
+    if (previewMode) {
+      if (previewParams.get("intro") !== "1") return;
+    } else {
       try {
-        localStorage.setItem(NOTICE_LS.seen, localDateKey());
+        if (localStorage.getItem(INTRO_LS) === "1") return;
+      } catch {
+        return;
+      }
+      await withTimeout(Promise.resolve(refreshed), 5000);
+    }
+
+    const markSeen = () => {
+      if (previewMode) return;
+      try {
+        localStorage.setItem(INTRO_LS, "1");
       } catch {
         /* 저장 실패 시 다음 실행 때 다시 보여 줌 */
       }
+    };
+
+    if (isSubscribed()) {
+      markSeen();
+      return;
     }
+
+    let list = null;
+    try {
+      list = await withTimeout(loadPlans(), 6000);
+    } catch (err) {
+      console.warn("[paywall] 안내 팝업용 가격 불러오기 실패 — 가격 없이 표시", err);
+    }
+    // 기다리는 사이에 구독했거나 결제 화면을 이미 열었으면 띄우지 않음
+    if (isSubscribed() || isOpen()) {
+      markSeen();
+      return;
+    }
+    renderIntro(list);
+    overlay.classList.remove("hidden");
+    markSeen();
   }
 
-  function bindNoticeUI() {
+  function bindIntroUI() {
     const overlay = $("#paid-notice-overlay");
     if (!overlay) return;
-    $("#paid-notice-ok").addEventListener("click", closeNotice);
-    $("#paid-notice-never").addEventListener("click", () => {
-      const date = noticeDate();
-      if (date && !noticePreviewDate) {
-        try {
-          localStorage.setItem(NOTICE_LS.hide, date.raw);
-        } catch {
-          /* 저장 실패는 무시 */
-        }
-      }
-      closeNotice();
+    $("#paid-notice-subscribe").addEventListener("click", () => {
+      closeIntro();
+      open();
     });
+    $("#paid-notice-later").addEventListener("click", closeIntro);
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) closeNotice();
+      if (e.target === overlay) closeIntro();
     });
   }
 
@@ -446,23 +423,38 @@
     return node;
   }
 
-  /** 연간이 "월 구독 × 12"보다 몇 % 싼지 — 스토어가 준 가격으로 계산 (못 구하면 null) */
-  function annualDiscountPercent() {
-    const monthly = (plans || []).find((p) => p.key === "monthly")?.product;
-    const annual = (plans || []).find((p) => p.key === "annual")?.product;
+  /**
+   * 여러 달 상품이 "1개월 구독 × 개월 수"보다 몇 % 싼지 — 스토어가 준 가격으로 계산, 소수점 버림.
+   * (가격을 못 받았거나 싸지 않으면 null)
+   */
+  function discountPercent(plan, list) {
+    if (!plan || !(plan.months > 1)) return null;
+    const monthly = (list || []).find((p) => p.key === "monthly")?.product;
     const m = Number(monthly?.price);
-    const a = Number(annual?.price);
-    if (!(m > 0) || !(a > 0)) return null;
-    if (monthly.currencyCode && annual.currencyCode && monthly.currencyCode !== annual.currencyCode) return null;
-    const percent = Math.floor((1 - a / (m * 12)) * 100);
+    const price = Number(plan.product?.price);
+    if (!(m > 0) || !(price > 0)) return null;
+    if (monthly.currencyCode && plan.product.currencyCode && monthly.currencyCode !== plan.product.currencyCode) {
+      return null;
+    }
+    const percent = Math.floor((1 - price / (m * plan.months)) * 100);
     return percent > 0 ? percent : null;
+  }
+
+  /** 여러 달 상품의 한 달 환산 금액 문구 — 스토어 가격 ÷ 개월 수(원 단위 버림). 예: "월 3,300원꼴" */
+  function perMonthText(plan) {
+    if (!plan || !(plan.months > 1)) return "";
+    const price = Number(plan.product?.price);
+    if (price > 0 && plan.product?.currencyCode === "KRW") {
+      return `월 ${Math.floor(price / plan.months).toLocaleString("ko-KR")}원꼴`;
+    }
+    const fromStore = plan.product?.pricePerMonthString;
+    return fromStore ? `월 ${fromStore}꼴` : "";
   }
 
   function renderPlans() {
     const box = $("#paywall-plans");
     if (!box) return;
     box.innerHTML = "";
-    const discount = annualDiscountPercent();
 
     for (const plan of plans || []) {
       const isBest = plan.key === cfg().BEST_PLAN;
@@ -477,7 +469,8 @@
       const head = el("span", "paywall-plan-head");
       head.appendChild(el("span", "paywall-plan-term", plan.label));
       if (isBest) {
-        const badge = plan.key === "annual" && discount ? `${discount}% 할인` : "BEST";
+        const discount = discountPercent(plan, plans);
+        const badge = discount ? `${discount}% 할인` : "BEST";
         head.appendChild(el("span", "paywall-plan-best", badge));
       }
       left.appendChild(head);
@@ -486,10 +479,8 @@
       const right = el("span", "paywall-plan-right");
       // 가격은 스토어가 내려준 문자열을 그대로 표시
       right.appendChild(el("span", "paywall-plan-price", plan.product?.priceString || ""));
-      const perMonth = plan.product?.pricePerMonthString;
-      if (perMonth && plan.key !== "monthly") {
-        right.appendChild(el("span", "paywall-plan-per", `월 ${perMonth} 꼴`));
-      }
+      const perMonth = perMonthText(plan);
+      if (perMonth) right.appendChild(el("span", "paywall-plan-per", perMonth));
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -550,18 +541,7 @@
 
   /** 잠긴 콘텐츠를 눌러서 열렸을 때의 안내 문구 — 설정의 [구독하기]로 열면 빈 문자열 */
   function contextText(fromLock) {
-    if (!fromLock) return "";
-    if (previewMode) return previewParams.get("existing") === "1" ? CONTEXT_TEXT.changed : CONTEXT_TEXT.locked;
-    try {
-      // 예전부터 쓰던 사용자가 처음 잠긴 콘텐츠를 눌렀을 때만 "바뀌었어요" 안내
-      if (getInstallInfo().existingUser && localStorage.getItem(INTRO_LS) !== "1") {
-        localStorage.setItem(INTRO_LS, "1");
-        return CONTEXT_TEXT.changed;
-      }
-    } catch {
-      /* 저장 실패 시 기본 문구 */
-    }
-    return CONTEXT_TEXT.locked;
+    return fromLock ? CONTEXT_TEXT : "";
   }
 
   function open(options) {
@@ -673,7 +653,7 @@
   function bindUI() {
     if (uiBound || !$("#paywall-overlay")) return;
     uiBound = true;
-    bindNoticeUI();
+    bindIntroUI();
 
     $("#paywall-close").addEventListener("click", close);
     $("#paywall-overlay").addEventListener("click", (e) => {
@@ -700,13 +680,11 @@
     recordFirstRun();
     bindUI();
     updateSettingsUI();
-    if (!active()) {
-      maybeShowNotice();
-      return;
-    }
+    if (!active()) return;
 
     if (previewMode) {
-      if (previewParams.get("open") !== "0") open({ fromLock: true });
+      if (previewParams.get("intro") === "1") maybeShowIntro();
+      else if (previewParams.get("open") !== "0") open({ fromLock: true });
       return;
     }
 
@@ -734,7 +712,9 @@
     window.ComhwalNative?.onResume?.(() => refresh());
 
     // 시작 화면을 막지 않도록 기다리지 않음 — 결과가 바뀌면 이벤트로 화면 갱신
-    refresh();
+    const refreshed = refresh();
+    // 유료 버전을 처음 연 사용자에게 한 번 안내 (구독 확인이 끝난 뒤, 구독 중이면 생략)
+    maybeShowIntro(refreshed);
   }
 
   window.ComhwalPaywall = {
@@ -748,6 +728,6 @@
     restore,
     updateSettingsUI,
     getInstallInfo,
-    closeNotice,
+    closeNotice: closeIntro,
   };
 })();

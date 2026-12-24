@@ -27,21 +27,21 @@ window.PAYWALL_CONFIG = {
   /**
    * 스토어 상품 ID (App Store Connect / Play Console 에 만든 구독 상품 ID)
    * 안드로이드는 "구독ID" 또는 "구독ID:기본요금제ID" 둘 다 됩니다.
-   * 비워 두면 RevenueCat Offering 의 패키지 종류(월간/연간)로 찾습니다.
+   * 비워 두면 RevenueCat Offering 의 패키지 종류(Monthly / Three Month)로 찾습니다.
    */
   PRODUCT_IDS: {
-    monthly: "", // 월 구독
-    annual: "", // 연간 구독
+    monthly: "", // 1개월 구독
+    threeMonth: "", // 3개월 구독
   },
 
   /**
    * 결제 화면에서 강조 표시를 붙일 상품.
-   * 월간·연간 가격을 둘 다 받아오면 "58% 할인"처럼 계산한 할인율을, 못 받아오면 "BEST"를 붙입니다.
+   * 1개월·3개월 가격을 둘 다 받아오면 "32% 할인"처럼 계산한 할인율(소수점 버림)을, 못 받아오면 "BEST"를 붙입니다.
    */
-  BEST_PLAN: "annual",
+  BEST_PLAN: "threeMonth",
 
   /** 결제 화면을 열었을 때 처음 선택돼 있는 상품 */
-  DEFAULT_PLAN: "annual",
+  DEFAULT_PLAN: "threeMonth",
 
   /** 구독 없이 풀 수 있는 회차 (유형별 회차 번호) */
   FREE_ROUNDS: {
@@ -58,10 +58,9 @@ window.PAYWALL_CONFIG = {
    */
 
   /**
-   * 유료 전환 예정일 — 날짜를 넣으면 그날(한국 시간 0시) 전까지 앱에서 안내 팝업을 띄웁니다.
-   * 예: "2027-03-01". 비워 두면 안내를 띄우지 않습니다.
-   * 스위치(PAYWALL_ENABLED)가 꺼진 iOS·안드로이드 앱에서만 뜨고, 웹에서는 뜨지 않습니다.
-   * 안내 문구는 무료 범위를 "상시·정기 각 1회차"로 적어 두었습니다 — FREE_ROUNDS 를 바꾸면 paywall.js 의 문구도 고치세요.
+   * 유료 전환 안내 팝업에 넣을 날짜 — 예: "2027-03-01" → "2027년 3월 1일부터 전 회차 문제풀이는 구독으로…"
+   * 비워 두면 날짜 없이 "이제 전 회차 문제풀이는 구독으로…"로 나옵니다.
+   * 팝업은 스위치(PAYWALL_ENABLED)가 켜진 앱을 처음 열 때 한 번만 뜨고, 이미 구독 중이면 뜨지 않습니다.
    */
   PAID_NOTICE_DATE: "",
 

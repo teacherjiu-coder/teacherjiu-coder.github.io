@@ -425,14 +425,14 @@
     </div>
   </div>
 
-  <!-- 유료 전환 사전 안내 (paywall-config.js 의 PAID_NOTICE_DATE 를 넣은 앱에서만 표시) -->
+  <!-- 유료 전환 안내 (유료 스위치가 켜진 앱을 처음 열 때 한 번, 구독 중이면 표시 안 함) -->
   <div id="paid-notice-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="paid-notice-title">
     <div class="modal-box paid-notice-box">
-      <h3 id="paid-notice-title" class="modal-title"></h3>
+      <h3 id="paid-notice-title" class="modal-title">컴활 앱이 구독제로 바뀌었어요</h3>
       <div id="paid-notice-body" class="paid-notice-body"></div>
-      <div class="confirm-actions">
-        <button type="button" id="paid-notice-never" class="btn btn-secondary">다시 보지 않기</button>
-        <button type="button" id="paid-notice-ok" class="btn btn-primary">확인</button>
+      <div class="paid-notice-actions">
+        <button type="button" id="paid-notice-subscribe" class="btn btn-primary">구독하고 전 회차 풀기</button>
+        <button type="button" id="paid-notice-later" class="btn btn-secondary">무료 회차 먼저 풀기</button>
       </div>
     </div>
   </div>

@@ -2592,3 +2592,32 @@ body.is-exam-quiz .btn-settings {
   width: 100%;
   min-height: var(--touch-min);
 }
+
+/* 유료 전환 안내 팝업: 가격 목록 · 버튼 */
+.paid-notice-prices {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--primary-light);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.paid-notice-prices li + li {
+  margin-top: 0.25rem;
+}
+
+.paid-notice-prices li::before {
+  content: "· ";
+}
+
+.paid-notice-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.paid-notice-actions .btn {
+  width: 100%;
+  min-height: var(--touch-min);
+}
