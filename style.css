@@ -2326,6 +2326,35 @@ body.is-exam-quiz .btn-settings {
   color: var(--text);
 }
 
+.newyear-box .modal-desc {
+  word-break: keep-all;
+}
+
+/* 작은 폰에서도 버튼까지 한 화면에 */
+@media (max-width: 359px), (max-height: 620px) {
+  .newyear-box {
+    padding-bottom: 1.25rem;
+  }
+
+  .newyear-art {
+    height: 190px;
+    margin-bottom: 0.9rem;
+  }
+
+  .newyear-year {
+    font-size: 2.6rem;
+  }
+
+  .newyear-art img {
+    height: 138px;
+  }
+
+  .newyear-box .modal-desc {
+    font-size: 0.875rem;
+    margin-bottom: 0.9rem;
+  }
+}
+
 /* ───────── 다크모드 ───────── */
 html[data-theme="dark"] {
   color-scheme: dark;
