@@ -19,7 +19,7 @@ const LS = {
   theme: "comhwal_theme",
   scoreHistory: "comhwal_score_history",
   wrongCounts: "comhwal_wrong_counts",
-  newYearSeen: "comhwal_newyear_2027_seen",
+  newYearHidden: "comhwal_newyear_2027_hidden",
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -527,15 +527,15 @@ function renderHistory() {
 
 /* ───────── 새해 인사 카드 ───────── */
 
+const NEW_YEAR_CARD_END = new Date(2028, 0, 1); // 2027년 말까지
+
 function maybeShowNewYearCard() {
-  const now = new Date();
-  const inPeriod = now.getFullYear() === 2027 && now.getMonth() === 0 && now.getDate() <= 7;
-  if (!inPeriod || localStorage.getItem(LS.newYearSeen) === "1") return;
-  localStorage.setItem(LS.newYearSeen, "1");
+  if (new Date() >= NEW_YEAR_CARD_END || localStorage.getItem(LS.newYearHidden) === "1") return;
   $("#newyear-overlay").classList.remove("hidden");
 }
 
 function closeNewYearCard() {
+  if ($("#newyear-hide").checked) localStorage.setItem(LS.newYearHidden, "1");
   $("#newyear-overlay").classList.add("hidden");
 }
 
