@@ -11,7 +11,7 @@
     // 화면이 그려지기 전에 테마를 정해 깜빡임을 막음 (설정 변경은 app.js applyTheme)
     (function () {
       var t = localStorage.getItem("comhwal_theme");
-      var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     })();
   </script>
@@ -31,9 +31,9 @@
     </div>
     <p class="settings-label">화면 테마</p>
     <div class="font-size-group" role="radiogroup" aria-label="화면 테마">
-      <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="system">시스템</button>
       <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="light">밝게</button>
       <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="dark">어둡게</button>
+      <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="system">시스템</button>
     </div>
     <div id="notif-settings-section" class="notif-settings">
       <p class="settings-label">알림</p>

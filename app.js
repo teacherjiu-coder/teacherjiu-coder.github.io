@@ -263,12 +263,12 @@ function loadFontSize() {
   applyFontSize(localStorage.getItem(LS.fontSize) || "normal");
 }
 
-/* ───────── 화면 테마 (시스템 · 밝게 · 어둡게) ───────── */
+/* ───────── 화면 테마 (밝게 · 어둡게 · 시스템, 기본은 밝게) ───────── */
 
 const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme() {
-  const choice = localStorage.getItem(LS.theme) || "system";
+  const choice = localStorage.getItem(LS.theme) || "light";
   const dark = choice === "dark" || (choice === "system" && systemDarkQuery.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   $$(".theme-btn").forEach((btn) => {
