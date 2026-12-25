@@ -2347,6 +2347,24 @@ body.is-exam-quiz .btn-settings {
   accent-color: var(--primary);
 }
 
+.cheer-art {
+  height: 220px;
+  background: linear-gradient(180deg, #ffd98a 0%, #fff3d1 100%);
+}
+
+.cheer-art[data-look="hooray"] {
+  background: linear-gradient(180deg, #9fdcb4 0%, #e4f7e4 100%);
+}
+
+.cheer-art img {
+  height: 200px;
+}
+
+.cheer-text {
+  display: block;
+  white-space: pre-line;
+}
+
 /* 작은 폰에서도 버튼까지 한 화면에 */
 @media (max-width: 359px), (max-height: 620px) {
   .newyear-box {
@@ -2364,6 +2382,10 @@ body.is-exam-quiz .btn-settings {
 
   .newyear-art img {
     height: 118px;
+  }
+
+  .cheer-art img {
+    height: 155px;
   }
 
   .newyear-box .modal-desc {

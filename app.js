@@ -20,6 +20,7 @@ const LS = {
   scoreHistory: "comhwal_score_history",
   wrongCounts: "comhwal_wrong_counts",
   newYearHidden: "comhwal_newyear_2027_hidden",
+  cheerHidden: "comhwal_cheer_2027_hidden",
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -539,6 +540,56 @@ function closeNewYearCard() {
   $("#newyear-overlay").classList.add("hidden");
 }
 
+/* ───────── 합격 응원 카드 (새해 카드 다음, 2027년 말까지) ───────── */
+
+const CHEER_CARD_END = new Date(2028, 0, 1);
+const CHEER_CARDS = [
+  {
+    look: "fist",
+    img: "img/cheer_fist.webp",
+    title: "2027 합격을 응원합니다!",
+    lines: [
+      "공부하느라 정말 수고 많으십니다.",
+      "그동안 쌓은 노력이 꼭",
+      "좋은 결과로 이어지길 바랍니다.",
+      "지우쌤이 늘 응원하겠습니다!",
+    ],
+    button: "응원 받기",
+  },
+  {
+    look: "hooray",
+    img: "img/cheer_hooray.webp",
+    title: "합격까지 함께하겠습니다!",
+    lines: [
+      "오늘도 공부하러 와주셔서 감사합니다.",
+      "시험장에서 아는 문제만 만나고",
+      "활짝 웃으며 나오시길 바랍니다.",
+      "좋은 소식 기다리겠습니다!",
+    ],
+    button: "합격 기운 받기",
+  },
+];
+
+/** 앱을 켤 때마다 두 장 중 하나를 무작위로 */
+function maybeShowCheerCard() {
+  const now = new Date();
+  if (now < NEW_YEAR_CARD_END || now >= CHEER_CARD_END) return;
+  if (localStorage.getItem(LS.cheerHidden) === "1") return;
+
+  const card = CHEER_CARDS[Math.floor(Math.random() * CHEER_CARDS.length)];
+  $("#cheer-art").dataset.look = card.look;
+  $("#cheer-img").src = card.img;
+  $("#cheer-title").textContent = card.title;
+  $("#cheer-text").textContent = card.lines.join("\n");
+  $("#cheer-close").textContent = card.button;
+  $("#cheer-overlay").classList.remove("hidden");
+}
+
+function closeCheerCard() {
+  if ($("#cheer-hide").checked) localStorage.setItem(LS.cheerHidden, "1");
+  $("#cheer-overlay").classList.add("hidden");
+}
+
 function getProgressKey(grade, type, roundNum) {
   return LS.progress(grade, type, roundNum);
 }
@@ -896,6 +947,7 @@ function initExtraMenu() {
   $("#btn-history").addEventListener("click", showHistoryView);
   $("#btn-back-history").addEventListener("click", showGradeSelectView);
   $("#newyear-close").addEventListener("click", closeNewYearCard);
+  $("#cheer-close").addEventListener("click", closeCheerCard);
 
   $$(".focus-grade-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2018,6 +2070,7 @@ async function init() {
   showScreen("menu");
   showGradeSelectView();
   maybeShowNewYearCard();
+  maybeShowCheerCard();
 }
 
 function isOverlayVisible(sel) {
@@ -2028,6 +2081,10 @@ function isOverlayVisible(sel) {
 window.handleAppBackButton = function handleAppBackButton() {
   if (isOverlayVisible("#newyear-overlay")) {
     closeNewYearCard();
+    return true;
+  }
+  if (isOverlayVisible("#cheer-overlay")) {
+    closeCheerCard();
     return true;
   }
   if (isOverlayVisible("#code-modal-overlay")) {

@@ -446,6 +446,19 @@
     </div>
   </div>
 
+  <!-- 합격 응원 (2027.4.1~12.31, 앱을 켤 때마다 두 장 중 하나) -->
+  <div id="cheer-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cheer-title">
+    <div class="modal-box newyear-box">
+      <div id="cheer-art" class="newyear-art cheer-art" aria-hidden="true">
+        <img id="cheer-img" alt="" />
+      </div>
+      <h3 id="cheer-title" class="modal-title"></h3>
+      <p class="modal-desc"><span id="cheer-text" class="cheer-text"></span><span class="newyear-sign">지우쌤 드림</span></p>
+      <button type="button" id="cheer-close" class="btn btn-primary btn-lg"></button>
+      <label class="newyear-hide"><input type="checkbox" id="cheer-hide" /> 다시 안 보기</label>
+    </div>
+  </div>
+
   <!-- 코드 입력 -->
   <div id="code-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box code-modal-box">
