@@ -18,8 +18,12 @@ function readRevenueCatKeys() {
   if (fs.existsSync(file)) {
     try {
       fromFile = JSON.parse(fs.readFileSync(file, "utf8"));
-    } catch (err) {
-      throw new Error(`paywall-keys.local.json 을 읽을 수 없습니다 (JSON 형식 확인): ${err.message}`);
+    } catch {
+      // 원래 오류 문구에는 파일 내용(키 일부)이 섞일 수 있어 그대로 보여 주지 않습니다
+      throw new Error(
+        "paywall-keys.local.json 의 형식이 잘못됐습니다. paywall-keys.example.json 과 같은 모양인지, " +
+          '따옴표가 곧은 따옴표(")인지 확인하세요.'
+      );
     }
   }
   const keys = {
