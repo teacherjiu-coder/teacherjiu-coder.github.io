@@ -263,25 +263,21 @@ function loadFontSize() {
   applyFontSize(localStorage.getItem(LS.fontSize) || "normal");
 }
 
-/* ───────── 화면 테마 (밝게 · 어둡게 · 시스템, 기본은 밝게) ───────── */
-
-const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+/* ───────── 화면 테마 (밝게 · 어둡게, 기본은 밝게) ───────── */
 
 function applyTheme() {
-  const choice = localStorage.getItem(LS.theme) || "light";
-  const dark = choice === "dark" || (choice === "system" && systemDarkQuery.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const choice = localStorage.getItem(LS.theme) === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = choice;
   $$(".theme-btn").forEach((btn) => {
     const on = btn.dataset.themeChoice === choice;
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-checked", on ? "true" : "false");
   });
-  window.ComhwalNative?.setTheme?.(dark);
+  window.ComhwalNative?.setTheme?.(choice === "dark");
 }
 
 function initTheme() {
   applyTheme();
-  systemDarkQuery.addEventListener("change", applyTheme);
   $$(".theme-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       localStorage.setItem(LS.theme, btn.dataset.themeChoice);
