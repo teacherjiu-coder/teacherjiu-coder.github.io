@@ -5,6 +5,7 @@ import { Preferences } from "@capacitor/preferences";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
+import { InAppReview } from "@capacitor-community/in-app-review";
 
 const NOTIF = {
   dailyId: 1001,
@@ -158,6 +159,7 @@ window.ComhwalNative = {
   mirrorKey,
   removeKey,
   applyNotificationSchedule,
+  requestReview: () => InAppReview.requestReview(),
   requestNotificationPermission: async () => {
     const result = await LocalNotifications.requestPermissions();
     return result.display === "granted";

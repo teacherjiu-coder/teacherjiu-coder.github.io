@@ -15,8 +15,7 @@ const LS = {
   wrongNote: "comhwal_wrong_note",
   selectedRound: "comhwal_selected_round",
   selectedGrade: "comhwal_selected_grade",
-  reviewHideDate: "comhwal_review_hide_date",
-  reviewDone: "comhwal_review_done",
+  reviewRequestedAt: "comhwal_review_requested_at",
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -1294,7 +1293,7 @@ function showResult() {
   const good = isSimpleMode() ? renderSimpleResult() : renderGradedResult();
   renderResultReview();
   renderFeedbackCard(good);
-  maybeShowReviewPopup(good);
+  maybeRequestReview(good);
 }
 
 /** AI 20제 · 집중공략 결과: 과목 구분 없이 맞은 개수와 점수만 표시 */
@@ -1528,16 +1527,9 @@ function handleFeedbackAction(action) {
 }
 
 function renderFeedbackCard(good) {
-  const canRate = !!getStoreReviewLink();
-  let text;
-  if (good) {
-    text = canRate
-      ? "합격선 넘었어요. 앱이 도움 됐다면 별점 하나 남겨주세요."
-      : "합격선 넘었어요. 이 페이스 그대로 가면 됩니다 👍";
-  } else {
-    text = "아깝다! 틀린 문제만 다시 돌리면 금방 올라가요 💪";
-  }
-  $("#result-feedback-text").textContent = text;
+  $("#result-feedback-text").textContent = good
+    ? "합격선 넘었어요. 이 페이스 그대로 가면 됩니다 👍"
+    : "아깝다! 틀린 문제만 다시 돌리면 금방 올라가요 💪";
 }
 
 function initFeedbackLinks() {
@@ -1548,45 +1540,31 @@ function initFeedbackLinks() {
   });
 }
 
-/** 리뷰 요청 팝업 — 앱(iOS·안드)에서만, 결과 화면마다 표시. '오늘 다시 보지 않기' 지원 */
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
+/**
+ * 기본 별점 창(iOS·안드로이드) — 합격선을 넘은 결과 화면에서만 요청.
+ * 실제로 뜰지는 스토어가 정하고(횟수 제한), 떴는지·별점을 줬는지는 앱에 알려주지 않음.
+ * 스토어 규정상 직접 만든 리뷰 팝업이나 "앱이 마음에 드나요?" 같은 질문을 앞에 붙이면 안 됨.
+ */
+const REVIEW_REQUEST_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
+const REVIEW_REQUEST_DELAY_MS = 800;
+let reviewRequestTimer = null;
 
-function closeReviewPopup() {
-  clearTimeout(maybeShowReviewPopup._timer);
-  $("#review-overlay").classList.add("hidden");
-}
+function maybeRequestReview(good) {
+  clearTimeout(reviewRequestTimer);
+  if (!good || !isNativeApp()) return;
 
-function maybeShowReviewPopup(good) {
-  if (!getStoreReviewLink()) return; // 웹 제외
-  if (localStorage.getItem(LS.reviewDone) === "1") return; // 이미 리뷰하러 다녀온 사용자
-  if (localStorage.getItem(LS.reviewHideDate) === todayKey()) return;
+  const elapsed = Date.now() - Number(localStorage.getItem(LS.reviewRequestedAt));
+  if (elapsed >= 0 && elapsed < REVIEW_REQUEST_INTERVAL_MS) return;
 
-  $("#review-title").textContent = good ? "합격선 넘었어요 🎉" : "아깝다! 조금만 더 💪";
-  clearTimeout(maybeShowReviewPopup._timer);
-  maybeShowReviewPopup._timer = setTimeout(() => {
-    if (screens.result.classList.contains("active")) {
-      $("#review-overlay").classList.remove("hidden");
+  reviewRequestTimer = setTimeout(async () => {
+    if (!screens.result.classList.contains("active")) return;
+    try {
+      await window.ComhwalNative.requestReview();
+      localStorage.setItem(LS.reviewRequestedAt, String(Date.now()));
+    } catch (_) {
+      /* 오프라인 등으로 실패하면 다음 합격 때 다시 요청 */
     }
-  }, 800);
-}
-
-function initReviewPopup() {
-  $("#review-go").addEventListener("click", () => {
-    localStorage.setItem(LS.reviewDone, "1");
-    closeReviewPopup();
-    openStoreReview();
-  });
-  $("#review-today").addEventListener("click", () => {
-    localStorage.setItem(LS.reviewHideDate, todayKey());
-    closeReviewPopup();
-  });
-  $("#review-close").addEventListener("click", closeReviewPopup);
-  $("#review-overlay").addEventListener("click", (e) => {
-    if (e.target === $("#review-overlay")) closeReviewPopup();
-  });
+  }, REVIEW_REQUEST_DELAY_MS);
 }
 
 function saveExamWrongToNoteAndGo() {
@@ -1791,7 +1769,6 @@ function initQuiz() {
 
 function initResult() {
   $("#btn-menu").addEventListener("click", () => {
-    closeReviewPopup();
     showGradeSelectView();
     showScreen("menu");
   });
@@ -1800,7 +1777,6 @@ function initResult() {
 
   $("#btn-focus-again").addEventListener("click", async () => {
     if (!session.focusGrade || !session.focusSubject) return;
-    closeReviewPopup();
     await startFocusSession(session.focusGrade, session.focusSubject);
   });
 
@@ -1818,7 +1794,6 @@ async function init() {
   initQuiz();
   initResult();
   initExtraMenu();
-  initReviewPopup();
 
   updateAccessUI();
   initPlatformPromo();
@@ -1835,10 +1810,6 @@ function isOverlayVisible(sel) {
 }
 
 window.handleAppBackButton = function handleAppBackButton() {
-  if (isOverlayVisible("#review-overlay")) {
-    closeReviewPopup();
-    return true;
-  }
   if (isOverlayVisible("#code-modal-overlay")) {
     closeCodeModal();
     return true;

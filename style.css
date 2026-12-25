@@ -2211,23 +2211,6 @@ body.is-exam-quiz .btn-settings {
   cursor: pointer;
 }
 
-/* 리뷰 요청 팝업 */
-.review-box .review-go {
-  width: 100%;
-  margin-top: 0.25rem;
-}
-
-.review-actions {
-  margin-top: 0.6rem;
-}
-
-.review-actions .btn {
-  font-size: 0.82rem;
-  padding-left: 0.4rem;
-  padding-right: 0.4rem;
-  white-space: nowrap;
-}
-
 .promo-coupon {
   margin-top: 0.5rem;
   font-size: 0.78rem;
