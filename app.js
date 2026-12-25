@@ -16,6 +16,10 @@ const LS = {
   selectedRound: "comhwal_selected_round",
   selectedGrade: "comhwal_selected_grade",
   reviewRequestedAt: "comhwal_review_requested_at",
+  theme: "comhwal_theme",
+  scoreHistory: "comhwal_score_history",
+  wrongCounts: "comhwal_wrong_counts",
+  newYearSeen: "comhwal_newyear_2027_seen",
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -124,23 +128,28 @@ function gradeLabel(grade) {
   return GRADE_CONFIG[grade]?.label || `컴활 ${grade}급`;
 }
 
+const MENU_VIEWS = ["#grade-select-view", "#round-select-view", "#focus-select-view", "#history-view"];
+
+function showMenuView(target) {
+  MENU_VIEWS.forEach((sel) => $(sel).classList.toggle("hidden", sel !== target));
+}
+
 function showGradeSelectView() {
-  $("#grade-select-view").classList.remove("hidden");
-  $("#round-select-view").classList.add("hidden");
-  $("#focus-select-view").classList.add("hidden");
+  showMenuView("#grade-select-view");
 }
 
 function showRoundSelectView() {
-  $("#grade-select-view").classList.add("hidden");
-  $("#round-select-view").classList.remove("hidden");
-  $("#focus-select-view").classList.add("hidden");
+  showMenuView("#round-select-view");
 }
 
 function showFocusSelectView() {
-  $("#grade-select-view").classList.add("hidden");
-  $("#round-select-view").classList.add("hidden");
-  $("#focus-select-view").classList.remove("hidden");
+  showMenuView("#focus-select-view");
   renderFocusSelect();
+}
+
+function showHistoryView() {
+  showMenuView("#history-view");
+  renderHistory();
 }
 
 /** 풀이·결과 화면에서 메뉴로 돌아갈 때 — 들어온 경로의 화면으로 복귀 */
@@ -173,7 +182,7 @@ function isPremiumUnlocked() {
 
 function updateExtraCardLocks() {
   const unlocked = isPremiumUnlocked();
-  $$(".extra-card").forEach((card) => {
+  $$(".extra-card:not(.extra-card-history)").forEach((card) => {
     card.classList.toggle("locked", !unlocked);
     card.querySelector(".extra-card-lock")?.classList.toggle("hidden", unlocked);
   });
@@ -245,13 +254,40 @@ function pickRandom(arr, count) {
 function applyFontSize(size) {
   document.documentElement.dataset.fontSize = size;
   localStorage.setItem(LS.fontSize, size);
-  $$(".font-size-btn").forEach((btn) => {
+  $$(".font-size-btn[data-size]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.size === size);
   });
 }
 
 function loadFontSize() {
   applyFontSize(localStorage.getItem(LS.fontSize) || "normal");
+}
+
+/* ───────── 화면 테마 (시스템 · 밝게 · 어둡게) ───────── */
+
+const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme() {
+  const choice = localStorage.getItem(LS.theme) || "system";
+  const dark = choice === "dark" || (choice === "system" && systemDarkQuery.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $$(".theme-btn").forEach((btn) => {
+    const on = btn.dataset.themeChoice === choice;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", on ? "true" : "false");
+  });
+  window.ComhwalNative?.setTheme?.(dark);
+}
+
+function initTheme() {
+  applyTheme();
+  systemDarkQuery.addEventListener("change", applyTheme);
+  $$(".theme-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      localStorage.setItem(LS.theme, btn.dataset.themeChoice);
+      applyTheme();
+    });
+  });
 }
 
 function getSubject(id) {
@@ -350,6 +386,161 @@ function addToWrongNote(q, roundKey) {
 
 function removeFromWrongNote(uid) {
   saveWrongNote(loadWrongNote().filter((item) => item.uid !== uid));
+}
+
+/* ───────── 자주 틀리는 문제 (문항별 틀린 횟수) ───────── */
+
+const FREQUENT_MIN_WRONG = 2;
+const FREQUENT_SET_MAX = 40;
+
+function loadWrongCounts() {
+  try {
+    return JSON.parse(localStorage.getItem(LS.wrongCounts)) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** 문항의 틀린 횟수를 delta만큼 조정. 횟수 기록 전부터 오답노트에 있던 문항은 1번 틀린 것으로 본다 */
+function changeWrongCount(q, delta) {
+  const uid = q.uid || questionUid(q, q.roundKey || getSessionRoundKey());
+  const counts = loadWrongCounts();
+  const prev = counts[uid] ?? (loadWrongNote().some((item) => item.uid === uid) ? 1 : 0);
+  counts[uid] = Math.max(0, prev + delta);
+  localStorage.setItem(LS.wrongCounts, JSON.stringify(counts));
+}
+
+/** uid("2_jeonggi_3_12" · "ai_2027_5")로 원본 문항을 다시 불러온다 */
+async function fetchQuestionByUid(uid) {
+  const cut = uid.lastIndexOf("_");
+  const roundKey = uid.slice(0, cut);
+  const id = uid.slice(cut + 1);
+  let qs = [];
+  if (roundKey === AI_ROUND_KEY) {
+    qs = await fetchAiQuestions();
+  } else {
+    const [grade, type, num] = roundKey.split("_");
+    if (isRoundAvailable(Number(grade), type, Number(num))) {
+      qs = await fetchRoundQuestions(Number(grade), type, Number(num));
+    }
+  }
+  const q = qs.find((item) => String(item.id) === id);
+  return q ? { ...q, uid } : null;
+}
+
+async function startFrequentSession() {
+  const grade = currentGrade;
+  const counts = loadWrongCounts();
+  const uids = Object.keys(counts)
+    .filter((uid) => counts[uid] >= FREQUENT_MIN_WRONG)
+    .filter((uid) => uid.startsWith(`${grade}_`) || uid.startsWith(`${AI_ROUND_KEY}_`))
+    .sort((a, b) => counts[b] - counts[a])
+    .slice(0, FREQUENT_SET_MAX);
+
+  let qs;
+  try {
+    qs = (await Promise.all(uids.map(fetchQuestionByUid))).filter(Boolean);
+  } catch {
+    alert("문제를 불러오지 못했습니다.\n로컬 서버로 실행해 주세요.");
+    return;
+  }
+  if (qs.length === 0) {
+    showEmptyScreen("아직 자주 틀린 문제가 없어요", "같은 문제를 두 번 이상 틀리면 여기에 모여요");
+    return;
+  }
+
+  resetSessionForStart();
+  session.mode = "frequent";
+  session.grade = grade;
+  session.questions = qs.map((q) => ({
+    ...q,
+    sourceLabel: `${sourceLabelOf(q)} · ${counts[q.uid]}번 틀림`,
+  }));
+  beginQuiz();
+}
+
+function showEmptyScreen(title, desc) {
+  $("#empty-title").textContent = title;
+  $("#empty-desc").textContent = desc;
+  showScreen("wrongnoteEmpty");
+}
+
+function showWrongNoteEmpty() {
+  showEmptyScreen("틀린 문제가 없습니다 🎉", "오답노트에 저장된 문제가 없어요");
+}
+
+/* ───────── 내 점수 기록 ───────── */
+
+const SCORE_HISTORY_MAX = 200;
+const HISTORY_MODES = ["exam", "normal", "random", "focus", "ai"];
+
+function loadScoreHistory() {
+  try {
+    return JSON.parse(localStorage.getItem(LS.scoreHistory)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function saveScoreRecord({ score, passed, subjectScores }) {
+  if (!HISTORY_MODES.includes(session.mode)) return;
+  if (!Object.values(session.answers).some((a) => a?.answered)) return; // 하나도 안 풀고 제출
+  const record = {
+    at: Date.now(),
+    title: $("#quiz-round-label").textContent,
+    score,
+    // 집중공략·AI 20제는 합격 판정이 없음
+    passed: isSimpleMode() ? null : passed,
+    subjectScores: subjectScores || null,
+  };
+  localStorage.setItem(
+    LS.scoreHistory,
+    JSON.stringify([record, ...loadScoreHistory()].slice(0, SCORE_HISTORY_MAX))
+  );
+}
+
+function renderHistory() {
+  const records = loadScoreHistory();
+  $("#history-empty").classList.toggle("hidden", records.length > 0);
+  const list = $("#history-list");
+  list.innerHTML = "";
+  records.forEach((rec) => {
+    const d = new Date(rec.at);
+    const when = `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const subjects = rec.subjectScores
+      ? ` · ${rec.subjectScores.map((v, i) => `${i + 1}과목 ${v}`).join(" / ")}`
+      : "";
+
+    const li = makeEl("li", "history-item");
+    const text = makeEl("div", "history-text");
+    text.appendChild(makeEl("p", "history-title", rec.title));
+    text.appendChild(makeEl("p", "history-sub", when + subjects));
+    li.appendChild(text);
+
+    const result = makeEl("div", "history-result");
+    result.appendChild(makeEl("strong", "history-score", `${rec.score}점`));
+    if (rec.passed != null) {
+      result.appendChild(
+        makeEl("span", `history-pass ${rec.passed ? "pass" : "fail"}`, rec.passed ? "합격" : "불합격")
+      );
+    }
+    li.appendChild(result);
+    list.appendChild(li);
+  });
+}
+
+/* ───────── 새해 인사 카드 ───────── */
+
+function maybeShowNewYearCard() {
+  const now = new Date();
+  const inPeriod = now.getFullYear() === 2027 && now.getMonth() === 0 && now.getDate() <= 7;
+  if (!inPeriod || localStorage.getItem(LS.newYearSeen) === "1") return;
+  localStorage.setItem(LS.newYearSeen, "1");
+  $("#newyear-overlay").classList.remove("hidden");
+}
+
+function closeNewYearCard() {
+  $("#newyear-overlay").classList.add("hidden");
 }
 
 function getProgressKey(grade, type, roundNum) {
@@ -524,7 +715,7 @@ function buildRandomQuestions(grade, poolType) {
 /* ───────── 2027 개정 AI 20제 · 과목별 집중공략 ───────── */
 
 function isSimpleMode() {
-  return session.mode === "ai" || session.mode === "focus";
+  return ["ai", "focus", "frequent"].includes(session.mode);
 }
 
 async function fetchAiQuestions() {
@@ -706,6 +897,9 @@ function initExtraMenu() {
   });
 
   $("#btn-back-focus").addEventListener("click", showGradeSelectView);
+  $("#btn-history").addEventListener("click", showHistoryView);
+  $("#btn-back-history").addEventListener("click", showGradeSelectView);
+  $("#newyear-close").addEventListener("click", closeNewYearCard);
 
   $$(".focus-grade-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -788,6 +982,7 @@ function modeLabel(mode) {
     exam: "시험 모드",
     random: "랜덤 풀이",
     wrongnote: "오답노트",
+    frequent: "자주 틀리는 문제",
   };
   return labels[mode] || mode;
 }
@@ -874,7 +1069,7 @@ async function startRandomSession() {
 function startWrongNoteSession() {
   const list = loadWrongNote();
   if (list.length === 0) {
-    showScreen("wrongnoteEmpty");
+    showWrongNoteEmpty();
     return;
   }
 
@@ -904,6 +1099,8 @@ function beginQuiz() {
     label = `${gradeLabel(session.grade || currentGrade)} 상시 전체 랜덤 · ${session.questions.length}문제`;
   } else if (session.mode === "ai") {
     label = AI_SET_TITLE;
+  } else if (session.mode === "frequent") {
+    label = `${gradeLabel(session.grade)} · ${modeLabel(session.mode)} · ${session.questions.length}문제`;
   } else if (session.mode === "focus") {
     label = `${gradeLabel(session.focusGrade)} · ${session.focusSubject}과목 ${SUBJECT_NAMES[session.focusSubject]} 집중공략 · ${session.questions.length}문제`;
   } else {
@@ -963,7 +1160,7 @@ function renderQNav() {
     btn.className = "q-nav-btn";
     if (session.isWrongNote) {
       btn.textContent = q.roundNum ? `${q.roundNum}회·${q.id}` : String(idx + 1);
-    } else if (session.mode === "random" || session.mode === "focus") {
+    } else if (["random", "focus", "frequent"].includes(session.mode)) {
       btn.textContent = String(idx + 1);
     } else {
       btn.textContent = String(q.id);
@@ -1088,7 +1285,7 @@ function getQuestionTitle(q, idx, total) {
   if (session.isWrongNote) {
     return q.roundNum ? `[${q.roundNum}회] ${q.id}번` : `오답 ${idx + 1} / ${total}`;
   }
-  if (session.mode === "random" || session.mode === "focus") return `문제 ${idx + 1}`;
+  if (["random", "focus", "frequent"].includes(session.mode)) return `문제 ${idx + 1}`;
   return `문제 ${q.id}`;
 }
 
@@ -1113,7 +1310,9 @@ function renderQuiz() {
   // 출처: 집중공략은 항상, 오답노트는 출처가 저장된 문항(집중공략·AI에서 온 것)만
   const srcEl = $("#q-source");
   const src =
-    session.mode === "focus" || (session.isWrongNote && q.sourceLabel) ? sourceLabelOf(q) : "";
+    ["focus", "frequent"].includes(session.mode) || (session.isWrongNote && q.sourceLabel)
+      ? sourceLabelOf(q)
+      : "";
   srcEl.textContent = src ? `출처 · ${src}` : "";
   srcEl.classList.toggle("hidden", !src);
 
@@ -1132,7 +1331,7 @@ function renderQuiz() {
   // 해설을 화면에 노출할 수 있는 상태인지 (답을 고른 뒤 또는 오답노트 복습)
   const autoExplain =
     session.isWrongNote ||
-    (answered && !isExam && ["normal", "random", "ai", "focus"].includes(session.mode));
+    (answered && !isExam && ["normal", "random", "ai", "focus", "frequent"].includes(session.mode));
 
   // 정답/해설 내용은 노출 가능한 상태일 때만 DOM에 채운다 (문제 전환 시 사전 노출 방지)
   if (autoExplain) {
@@ -1178,6 +1377,12 @@ function selectOption(choice) {
     answered: true,
     subject: getSubject(q.id),
   };
+
+  // 시험 모드는 제출 전까지 답을 바꿀 수 있어 finishQuiz에서 센다
+  if (session.mode !== "exam") {
+    if (!isCorrect) changeWrongCount(q, 1);
+    else if (session.mode === "frequent") changeWrongCount(q, -1);
+  }
 
   if (!isCorrect && !session.isWrongNote && session.mode !== "exam") {
     const roundKey = q.roundKey || getSessionRoundKey();
@@ -1262,7 +1467,7 @@ function markReviewDone() {
 
   if (session.questions.length === 0) {
     stopTimer();
-    showScreen("wrongnoteEmpty");
+    showWrongNoteEmpty();
     return;
   }
 
@@ -1284,16 +1489,24 @@ function finishQuiz(timeUp = false) {
 
   if (session.mode === "normal" && !session.isWrongNote) clearProgress();
 
+  if (session.mode === "exam") {
+    session.questions.forEach((q) => {
+      const a = session.answers[answerKey(q)];
+      if (a?.answered && !a.correct) changeWrongCount(q, 1);
+    });
+  }
+
   showResult();
 }
 
 function showResult() {
   showScreen("result");
 
-  const good = isSimpleMode() ? renderSimpleResult() : renderGradedResult();
+  const result = isSimpleMode() ? renderSimpleResult() : renderGradedResult();
+  saveScoreRecord(result);
   renderResultReview();
-  renderFeedbackCard(good);
-  maybeRequestReview(good);
+  renderFeedbackCard(result.passed);
+  maybeRequestReview(result.passed);
 }
 
 /** AI 20제 · 집중공략 결과: 과목 구분 없이 맞은 개수와 점수만 표시 */
@@ -1320,10 +1533,10 @@ function renderSimpleResult() {
     updatePassCountDisplay();
   }
 
-  return score >= 60;
+  return { score, passed: score >= 60 };
 }
 
-/** 일반·시험·랜덤 결과: 과목별 점수와 합격 판정. 합격 여부를 반환 */
+/** 일반·시험·랜덤 결과: 과목별 점수와 합격 판정 */
 function renderGradedResult() {
   $("#result-criteria").classList.remove("hidden");
   $("#btn-focus-again").classList.add("hidden");
@@ -1399,7 +1612,7 @@ function renderGradedResult() {
     updatePassCountDisplay();
   }
 
-  return sc.passed;
+  return { score: sc.totalScore, passed: sc.passed, subjectScores: sc.subjectScores };
 }
 
 /* ───────── 결과 화면: 틀린 문제 정답·해설 (시험 모드 · 집중공략 · AI 20제) ───────── */
@@ -1592,6 +1805,11 @@ async function handleModeClick(mode) {
     return;
   }
 
+  if (mode === "frequent") {
+    await startFrequentSession();
+    return;
+  }
+
   const { grade, type, num } = session.selectedRound || {};
   if (!grade || !isRoundAvailable(grade, type, num)) {
     alert("회차를 먼저 선택해 주세요.");
@@ -1680,7 +1898,7 @@ function initSettings() {
   });
   $("#btn-settings-close").addEventListener("click", closeSettings);
   $("#settings-backdrop").addEventListener("click", closeSettings);
-  $$(".font-size-btn").forEach((btn) => {
+  $$(".font-size-btn[data-size]").forEach((btn) => {
     btn.addEventListener("click", () => applyFontSize(btn.dataset.size));
   });
 }
@@ -1787,6 +2005,7 @@ function initResult() {
 
 async function init() {
   loadFontSize();
+  initTheme();
   initSettings();
   initAccessCode();
   initMenu();
@@ -1802,6 +2021,7 @@ async function init() {
   initNotifications();
   showScreen("menu");
   showGradeSelectView();
+  maybeShowNewYearCard();
 }
 
 function isOverlayVisible(sel) {
@@ -1810,6 +2030,10 @@ function isOverlayVisible(sel) {
 }
 
 window.handleAppBackButton = function handleAppBackButton() {
+  if (isOverlayVisible("#newyear-overlay")) {
+    closeNewYearCard();
+    return true;
+  }
   if (isOverlayVisible("#code-modal-overlay")) {
     closeCodeModal();
     return true;
@@ -1846,8 +2070,7 @@ window.handleAppBackButton = function handleAppBackButton() {
   }
   if (
     screens.menu.classList.contains("active") &&
-    (!$("#round-select-view").classList.contains("hidden") ||
-      !$("#focus-select-view").classList.contains("hidden"))
+    $("#grade-select-view").classList.contains("hidden")
   ) {
     showGradeSelectView();
     return true;

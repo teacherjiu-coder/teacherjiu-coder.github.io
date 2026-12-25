@@ -2218,3 +2218,215 @@ body.is-exam-quiz .btn-settings {
   color: #e0436b;
   text-align: right;
 }
+
+/* ───────── 내 점수 기록 ───────── */
+.history-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.history-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.history-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.history-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.history-result {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.history-score {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--primary);
+}
+
+.history-pass {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.history-pass.pass {
+  color: var(--correct);
+}
+
+.history-pass.fail {
+  color: var(--wrong);
+}
+
+/* ───────── 새해 인사 카드 ───────── */
+.newyear-box {
+  padding-top: 0;
+  max-height: 100%;
+  overflow: hidden auto;
+}
+
+.newyear-art {
+  position: relative;
+  height: 250px;
+  margin: 0 -1.5rem 1.25rem;
+  overflow: hidden;
+  background:
+    radial-gradient(circle, #fff 0 3px, transparent 4px) 12px 16px / 82px 74px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px) 50px 46px / 66px 92px,
+    linear-gradient(180deg, #7cc6ee 0%, #c9e9fa 100%);
+}
+
+.newyear-year {
+  position: absolute;
+  top: 0.5rem;
+  left: 0;
+  right: 0;
+  font-size: 3.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: #e22f3d;
+  -webkit-text-stroke: 10px #fff;
+  paint-order: stroke fill;
+}
+
+.newyear-art img {
+  position: absolute;
+  bottom: -30px;
+  left: 50%;
+  height: 205px;
+  transform: translateX(-50%);
+}
+
+.newyear-sign {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ───────── 다크모드 ───────── */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --primary: #60a5fa;
+  --primary-dark: #93c5fd;
+  --primary-light: #1e3a5f;
+  --accent: #a78bfa;
+  --accent-light: #352a5c;
+  --correct: #34d399;
+  --correct-bg: #0b4636;
+  --wrong: #f87171;
+  --wrong-bg: #4c2024;
+  --text: #e2e8f0;
+  --text-muted: #9fb0c6;
+  --border: #3b4a61;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* 밝은 파랑·보라 버튼 위 글자는 어둡게 */
+html[data-theme="dark"] :is(
+  .btn-primary,
+  .btn-accent,
+  .btn-nav-submit,
+  .promo-tag-best,
+  .promo-card-result .promo-cta,
+  .channel-btn:not(.channel-btn-secondary),
+  .q-nav-btn.current,
+  .feedback-card-btn-primary
+) {
+  color: #0f172a;
+}
+
+html[data-theme="dark"] :is(.btn-accent, .btn-nav-submit):hover {
+  background: #c4b5fd;
+}
+
+html[data-theme="dark"] :is(.btn-access-code:not(.pro-badge), .grade-card-disabled, .grade-soon-badge, .round-btn.disabled, .round-btn.locked, .explain-block, .promo-badge) {
+  background: #263449;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] :is(.explain-block, .promo-badge) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.promo-card, .extra-card-focus, .app-notice-card) {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--primary-light) 100%);
+  border-color: #31537f;
+}
+
+html[data-theme="dark"] :is(.channel-card, .extra-card-ai) {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--accent-light) 100%);
+  border-color: #56478c;
+}
+
+html[data-theme="dark"] .promo-plans {
+  border-top-color: #31537f;
+}
+
+html[data-theme="dark"] :is(.promo-term, .app-notice-android) {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] :is(.promo-sale, .promo-coupon) {
+  color: #fb7185;
+}
+
+html[data-theme="dark"] .promo-sale {
+  background: #4a1f2e;
+}
+
+html[data-theme="dark"] .app-notice-title {
+  color: var(--primary);
+}
+
+html[data-theme="dark"] .support-account:hover {
+  background: #28507f;
+}
+
+html[data-theme="dark"] :is(.btn-review-done, .btn-mode-note, .option-btn.correct, .review-option.correct) {
+  color: #a7f3d0;
+}
+
+html[data-theme="dark"] :is(.option-btn.wrong, .review-option.wrong) {
+  color: #fecaca;
+}
+
+html[data-theme="dark"] .lock-toast {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme="dark"] :is(.modal-overlay, .settings-backdrop) {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* 문제 이미지는 흰 바탕 캡처라 바탕은 유지하고 눈부심만 줄임 */
+html[data-theme="dark"] :is(.question-img, .option-img, .review-option-img) {
+  background: #fff;
+  filter: brightness(0.88);
+}

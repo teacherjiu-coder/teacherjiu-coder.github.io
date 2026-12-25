@@ -6,6 +6,8 @@ const config: CapacitorConfig = {
   webDir: "www",
   android: {
     allowMixedContent: false,
+    // Android 15+ 는 화면을 내비게이션 바 밑까지 강제로 그림 → 웹뷰를 시스템 바 안쪽에 배치
+    adjustMarginsForEdgeToEdge: "auto",
   },
   ios: {
     contentInset: "automatic",

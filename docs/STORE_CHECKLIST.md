@@ -41,6 +41,7 @@
 | 외부 링크 | Browser | 유튜브·인스타·카페 (시스템 브라우저) |
 | 데이터 보존 | Preferences | localStorage 미러 |
 | 상태바/스플래시 | Status Bar, Splash Screen | 네이티브 UI 마감 |
+| 다크모드 시스템 바 색 | AppThemePlugin (안드로이드, 저장소 내 코드) | 상태 바·내비게이션 바 색을 화면 테마에 맞춤 |
 
 ## 버전 올릴 때
 

@@ -1,4 +1,4 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Preferences } from "@capacitor/preferences";
@@ -6,6 +6,9 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { InAppReview } from "@capacitor-community/in-app-review";
+
+/** 안드로이드 전용 — android/.../AppThemePlugin.java */
+const AppTheme = registerPlugin("AppTheme");
 
 const NOTIF = {
   dailyId: 1001,
@@ -22,14 +25,7 @@ const NOTIF = {
 const readyPromise = (async () => {
   if (!Capacitor.isNativePlatform()) return;
 
-  try {
-    await StatusBar.setStyle({ style: Style.Light });
-    if (Capacitor.getPlatform() === "android") {
-      await StatusBar.setBackgroundColor({ color: "#f4f6f9" });
-    }
-  } catch (_) {
-    /* optional */
-  }
+  await setTheme(document.documentElement.dataset.theme === "dark");
 
   try {
     await SplashScreen.hide();
@@ -41,6 +37,19 @@ const readyPromise = (async () => {
   registerBackButton();
   await maybeRequestNotificationPermission();
 })();
+
+/** 상태 바·내비게이션 바를 화면 테마에 맞춤 (Style.Dark = 어두운 배경용 밝은 글자) */
+async function setTheme(dark) {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light });
+    if (Capacitor.getPlatform() === "android") {
+      await AppTheme.apply({ dark, color: dark ? "#0f172a" : "#f4f6f9" });
+    }
+  } catch (_) {
+    /* optional */
+  }
+}
 
 async function hydratePreferences() {
   const { keys } = await Preferences.keys();
@@ -159,6 +168,7 @@ window.ComhwalNative = {
   mirrorKey,
   removeKey,
   applyNotificationSchedule,
+  setTheme,
   requestReview: () => InAppReview.requestReview(),
   requestNotificationPermission: async () => {
     const result = await LocalNotifications.requestPermissions();

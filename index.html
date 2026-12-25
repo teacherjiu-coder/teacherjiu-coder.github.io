@@ -7,6 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    // 화면이 그려지기 전에 테마를 정해 깜빡임을 막음 (설정 변경은 app.js applyTheme)
+    (function () {
+      var t = localStorage.getItem("comhwal_theme");
+      var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -20,6 +28,12 @@
       <button type="button" class="font-size-btn" data-size="small">작게</button>
       <button type="button" class="font-size-btn active" data-size="normal">보통</button>
       <button type="button" class="font-size-btn" data-size="large">크게</button>
+    </div>
+    <p class="settings-label">화면 테마</p>
+    <div class="font-size-group" role="radiogroup" aria-label="화면 테마">
+      <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="system">시스템</button>
+      <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="light">밝게</button>
+      <button type="button" class="font-size-btn theme-btn" role="radio" data-theme-choice="dark">어둡게</button>
     </div>
     <div id="notif-settings-section" class="notif-settings">
       <p class="settings-label">알림</p>
@@ -97,6 +111,15 @@
               <span class="extra-card-sub">약한 과목만 골라 20문제씩 · 전 회차 기출 랜덤</span>
             </span>
             <span class="extra-card-lock hidden" aria-hidden="true">🔒</span>
+          </button>
+        </div>
+
+        <div class="extra-cards">
+          <button type="button" class="extra-card extra-card-history" id="btn-history">
+            <span class="extra-card-text">
+              <span class="extra-card-title">내 점수 기록</span>
+              <span class="extra-card-sub">지금까지 푼 회차별 점수와 합격 여부</span>
+            </span>
           </button>
         </div>
 
@@ -190,6 +213,7 @@
               <li>2026.06.16 . 컴활1급 상시기출 1~5회 전체 업로드 완료.</li>
               <li>2026.11.27 . 기출 전 회차 오류 점검·수정, 2027 개정 AI 기초 20제 · 과목별 집중공략 추가.</li>
               <li>2026.11.28 . 2027 개정 기준(Windows 11)에 맞춰 Windows 문제 전면 교체.</li>
+              <li>2026.12.25 . 다크모드 · 내 점수 기록 · 자주 틀리는 문제 추가, 안드로이드 화면 아래 여백 수정.</li>
             </ul>
             <p class="patchnotes-footer">🥳 조금만 기다려 주세요!</p>
           </div>
@@ -223,6 +247,16 @@
         </div>
       </div>
 
+      <!-- 내 점수 기록 -->
+      <div id="history-view" class="hidden">
+        <div class="round-select-top">
+          <button type="button" id="btn-back-history" class="btn-text">← 처음으로</button>
+          <p class="grade-round-title">내 점수 기록</p>
+        </div>
+        <p id="history-empty" class="history-empty">아직 기록이 없어요.<br />문제를 끝까지 풀고 제출하면 여기에 점수가 남아요.</p>
+        <ul id="history-list" class="history-list"></ul>
+      </div>
+
       <!-- 회차 선택 (2급) -->
       <div id="round-select-view" class="hidden">
         <div class="round-select-top">
@@ -252,6 +286,7 @@
             <button type="button" class="btn btn-mode" data-mode="exam">시험 모드</button>
             <button type="button" class="btn btn-mode" data-mode="random">랜덤 풀이</button>
             <button type="button" class="btn btn-mode btn-mode-note" data-mode="wrongnote">오답노트</button>
+            <button type="button" class="btn btn-mode btn-mode-note" data-mode="frequent">자주 틀리는 문제</button>
           </div>
           <button type="button" id="btn-new-start" class="btn btn-secondary btn-lg hidden">처음부터 풀기</button>
         </div>
@@ -262,8 +297,8 @@
     <section id="wrongnote-empty-screen" class="screen">
       <div class="card empty-card">
         <p class="empty-emoji">🎉</p>
-        <h2>틀린 문제가 없습니다 🎉</h2>
-        <p class="subtitle">오답노트에 저장된 문제가 없어요</p>
+        <h2 id="empty-title">틀린 문제가 없습니다 🎉</h2>
+        <p class="subtitle" id="empty-desc">오답노트에 저장된 문제가 없어요</p>
         <button type="button" id="btn-empty-back" class="btn btn-primary btn-lg">메인으로</button>
       </div>
     </section>
@@ -396,6 +431,19 @@
       <h3 id="modal-title" class="modal-title">정답입니다!</h3>
       <p id="modal-desc" class="modal-desc"></p>
       <button type="button" id="modal-confirm" class="btn btn-primary">확인</button>
+    </div>
+  </div>
+
+  <!-- 새해 인사 (2027.1.1~1.7, 기기당 한 번) -->
+  <div id="newyear-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="newyear-title">
+    <div class="modal-box newyear-box">
+      <div class="newyear-art" aria-hidden="true">
+        <span class="newyear-year">2027</span>
+        <img src="img/newyear_2027.webp" alt="" />
+      </div>
+      <h3 id="newyear-title" class="modal-title">새해 복 많이 받으세요!</h3>
+      <p class="modal-desc">올해는 꼭, 합격합시다!<br />하루 한 회차씩 같이 풀어요.<br /><span class="newyear-sign">지우쌤 드림</span></p>
+      <button type="button" id="newyear-close" class="btn btn-primary btn-lg">올해 꼭 합격하기</button>
     </div>
   </div>
 
