@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     adjustMarginsForEdgeToEdge: "auto",
   },
   ios: {
-    contentInset: "automatic",
+    contentInset: "never",
     scrollEnabled: true,
   },
   plugins: {
