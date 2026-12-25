@@ -12,8 +12,12 @@
  *   이 파일은 main 에 올라가는 순간 웹에 적용됩니다.
  */
 window.PAYWALL_CONFIG = {
-  /** 유료화 스위치 */
-  PAYWALL_ENABLED: false,
+  /**
+   * 유료화 스위치.
+   * feature/paywall 브랜치에서는 스토어 테스트 빌드를 위해 켜 둡니다.
+   * 이 값이 true 인 채로 main 에 병합하면 그 순간 웹도 유료 방식이 됩니다 — 병합은 출시 OK 후에만.
+   */
+  PAYWALL_ENABLED: true,
 
   /*
    * RevenueCat 키는 이 파일에 적지 않습니다 (이 파일은 웹에 그대로 공개됩니다).
