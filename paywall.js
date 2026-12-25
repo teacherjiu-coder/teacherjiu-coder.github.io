@@ -4,7 +4,8 @@
  * - 설정값은 paywall-config.js, 잠금 판단은 pro-access.js
  * - 스토어 연결(RevenueCat)은 native/main.js 의 ComhwalNative.purchases
  * - PAYWALL_ENABLED 가 false 면 첫 실행 기록만 하고 나머지는 아무것도 하지 않습니다
- * - 로컬 미리보기: http://localhost:8000/?paywall=preview (가짜 상품, 실제 결제 없음)
+ * - 로컬 미리보기: npm run preview:paywall  (휴대폰 크기 화면 + 보는 순서 안내)
+ *   직접 열기: http://localhost:8000/?paywall=preview (가짜 상품, 실제 결제 없음)
  *     &platform=android  안드로이드용 안내 문구
  *     &open=0            결제 화면을 자동으로 열지 않음
  *     &subscribed=1      구독 중인 상태로 시작
@@ -67,6 +68,9 @@
   })();
 
   let previewSubscribed = previewMode && previewParams.get("subscribed") === "1";
+
+  // 미리보기는 앱 화면처럼 보이게 — 웹에만 있는 요소(강의 구매 카드, 앱 설치 배너)를 숨깁니다 (style.css)
+  if (previewMode) document.documentElement.classList.add("paywall-preview-app");
 
   function mockPackage(packageType, identifier, price, priceString, pricePerMonthString) {
     return {

@@ -5,6 +5,7 @@
   "description": "지우쌤 컴활 필기 기출 — Capacitor 네이티브 앱",
   "scripts": {
     "build:native": "node scripts/build-native.mjs",
+    "preview:paywall": "node scripts/preview-paywall.mjs",
     "sync:www": "node scripts/sync-www.mjs",
     "build:web": "npm run build:native && npm run sync:www",
     "cap:sync": "npm run build:web && npx cap sync",

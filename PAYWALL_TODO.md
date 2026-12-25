@@ -216,8 +216,10 @@ npm run cap:sync
 
 ## 참고
 
-- **결제 화면 미리보기**(실제 결제 없음, 내 컴퓨터에서만 동작):
-  `python3 -m http.server 8000` 실행 후 `http://localhost:8000/?paywall=preview`
+- **유료 전환 미리보기**(가짜 스토어, 실제 결제 없음, 내 컴퓨터에서만 동작):
+  터미널에서 `npm run preview:paywall` → 크롬에 휴대폰 크기 화면과 보는 순서가 열립니다. 끝낼 때는 Ctrl + C.
+  유료 스위치와 저장소 파일은 바뀌지 않고, 미리보기 화면 안에서만 유료 방식으로 동작합니다.
+- 주소로 직접 열기: `http://localhost:8000/?paywall=preview`
   - `&platform=android` — 안드로이드용 안내 문구
   - `&intro=1` — 유료 전환 안내 팝업 보기 (`&date=2027-03-01`로 날짜 넣기)
   - `&subscribed=1` — 구독 중인 상태로 시작

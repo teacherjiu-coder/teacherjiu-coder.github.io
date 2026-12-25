@@ -2621,3 +2621,12 @@ body.is-exam-quiz .btn-settings {
   width: 100%;
   min-height: var(--touch-min);
 }
+
+/* 로컬 미리보기(?paywall=preview): 앱 화면처럼 — 웹 전용 요소 숨김, 앱 전용 채널 카드 표시 */
+.paywall-preview-app [data-platform="web"] {
+  display: none !important;
+}
+
+.paywall-preview-app .channel-card[data-platform="native"] {
+  display: block !important;
+}
