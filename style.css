@@ -2313,9 +2313,9 @@ body.is-exam-quiz .btn-settings {
 
 .newyear-art img {
   position: absolute;
-  bottom: -30px;
+  bottom: 0;
   left: 50%;
-  height: 205px;
+  height: 180px;
   transform: translateX(-50%);
 }
 
