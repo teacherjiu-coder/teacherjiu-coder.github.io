@@ -285,6 +285,7 @@
             <button type="button" class="btn btn-mode" data-mode="random">랜덤 풀이</button>
             <button type="button" class="btn btn-mode btn-mode-note" data-mode="wrongnote">오답노트</button>
             <button type="button" class="btn btn-mode btn-mode-note" data-mode="frequent">자주 틀리는 문제</button>
+            <button type="button" class="btn btn-mode btn-mode-note" data-mode="bookmark">북마크한 문제</button>
           </div>
           <button type="button" id="btn-new-start" class="btn btn-secondary btn-lg hidden">처음부터 풀기</button>
         </div>
@@ -319,6 +320,10 @@
           <div class="question-meta-left">
             <span class="q-number" id="q-number">문제 1</span>
             <span class="subject-tag" id="subject-tag">1과목</span>
+            <button type="button" id="btn-bookmark" class="btn-bookmark" aria-pressed="false">
+              <svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 2.5h12v15l-6-4.6-6 4.6z" /></svg>
+              북마크
+            </button>
           </div>
           <button type="button" id="btn-review-done" class="btn-review-done hidden">✅ 검토 완료</button>
         </div>

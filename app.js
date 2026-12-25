@@ -19,6 +19,7 @@ const LS = {
   theme: "comhwal_theme",
   scoreHistory: "comhwal_score_history",
   wrongCounts: "comhwal_wrong_counts",
+  bookmarks: "comhwal_bookmarks",
   newYearHidden: "comhwal_newyear_2027_hidden",
 };
 
@@ -139,6 +140,7 @@ function showGradeSelectView() {
 }
 
 function showRoundSelectView() {
+  $$(".round-btn[data-num]").forEach(updateRoundStatus);
   showMenuView("#round-select-view");
 }
 
@@ -424,38 +426,90 @@ async function fetchQuestionByUid(uid) {
   return q ? { ...q, uid } : null;
 }
 
-async function startFrequentSession() {
+/** 여러 회차에서 모은 문항(uid 목록)으로 풀이 시작. 풀 문항이 없으면 false */
+async function startCollectedSession(mode, uids, sourceLabelFor) {
   const grade = currentGrade;
+  const gradeUids = uids.filter(isUidInCurrentGrade);
+  let qs;
+  try {
+    qs = (await Promise.all(gradeUids.map(fetchQuestionByUid))).filter(Boolean);
+  } catch {
+    alert("문제를 불러오지 못했습니다.\n로컬 서버로 실행해 주세요.");
+    return true;
+  }
+  if (qs.length === 0) return false;
+
+  resetSessionForStart();
+  session.mode = mode;
+  session.grade = grade;
+  session.questions = qs.map((q) => ({ ...q, sourceLabel: sourceLabelFor(q) }));
+  beginQuiz();
+  return true;
+}
+
+/** AI 20제는 1·2급 공통이라 두 급수에 모두 포함 */
+function isUidInCurrentGrade(uid) {
+  return uid.startsWith(`${currentGrade}_`) || uid.startsWith(`${AI_ROUND_KEY}_`);
+}
+
+async function startFrequentSession() {
   const counts = loadWrongCounts();
   const uids = Object.keys(counts)
-    .filter((uid) => counts[uid] >= FREQUENT_MIN_WRONG)
-    .filter((uid) => uid.startsWith(`${grade}_`) || uid.startsWith(`${AI_ROUND_KEY}_`))
+    .filter((uid) => counts[uid] >= FREQUENT_MIN_WRONG && isUidInCurrentGrade(uid))
     .sort((a, b) => counts[b] - counts[a])
     .slice(0, FREQUENT_SET_MAX);
 
-  let qs;
-  try {
-    qs = (await Promise.all(uids.map(fetchQuestionByUid))).filter(Boolean);
-  } catch {
-    alert("문제를 불러오지 못했습니다.\n로컬 서버로 실행해 주세요.");
-    return;
-  }
-  if (qs.length === 0) {
+  const started = await startCollectedSession(
+    "frequent",
+    uids,
+    (q) => `${sourceLabelOf(q)} · ${counts[q.uid]}번 틀림`
+  );
+  if (!started) {
     showEmptyScreen("아직 자주 틀린 문제가 없어요", "같은 문제를 두 번 이상 틀리면 여기에 모여요");
-    return;
   }
-
-  resetSessionForStart();
-  session.mode = "frequent";
-  session.grade = grade;
-  session.questions = qs.map((q) => ({
-    ...q,
-    sourceLabel: `${sourceLabelOf(q)} · ${counts[q.uid]}번 틀림`,
-  }));
-  beginQuiz();
 }
 
-function showEmptyScreen(title, desc) {
+/* ───────── 북마크 (학생이 직접 저장한 문제) ───────── */
+
+/** 저장한 순서대로 쌓인 uid 목록 */
+function loadBookmarks() {
+  try {
+    return JSON.parse(localStorage.getItem(LS.bookmarks)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function bookmarkUid(q) {
+  return q.uid || questionUid(q, q.roundKey || getSessionRoundKey());
+}
+
+function toggleBookmark() {
+  const uid = bookmarkUid(getCurrentQuestion());
+  const list = loadBookmarks();
+  const next = list.includes(uid) ? list.filter((item) => item !== uid) : [...list, uid];
+  localStorage.setItem(LS.bookmarks, JSON.stringify(next));
+  const on = next.includes(uid);
+  renderBookmarkButton(on);
+  $(".q-nav-btn.current")?.classList.toggle("bookmarked", on);
+}
+
+function renderBookmarkButton(on) {
+  const btn = $("#btn-bookmark");
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
+async function startBookmarkSession() {
+  // 최근에 저장한 문제부터
+  const started = await startCollectedSession("bookmark", loadBookmarks().reverse(), sourceLabelOf);
+  if (!started) {
+    showEmptyScreen("북마크한 문제가 없어요", "문제 번호 옆 북마크를 누르면 여기에 모여요", "🔖");
+  }
+}
+
+function showEmptyScreen(title, desc, emoji = "🎉") {
+  $(".empty-emoji").textContent = emoji;
   $("#empty-title").textContent = title;
   $("#empty-desc").textContent = desc;
   showScreen("wrongnoteEmpty");
@@ -493,6 +547,12 @@ function saveScoreRecord({ score, passed, subjectScores }) {
     LS.scoreHistory,
     JSON.stringify([record, ...loadScoreHistory()].slice(0, SCORE_HISTORY_MAX))
   );
+}
+
+/** 회차의 가장 최근 점수 기록 (기록 제목이 "컴활 2급 · 상시 1회 · 일반 풀이" 꼴) */
+function latestRoundRecord(grade, type, num) {
+  const prefix = `${gradeLabel(grade)} · ${roundLabel(type, num)} · `;
+  return loadScoreHistory().find((rec) => rec.title.startsWith(prefix));
 }
 
 function renderHistory() {
@@ -711,7 +771,7 @@ function buildRandomQuestions(grade, poolType) {
 /* ───────── 2027 개정 AI 20제 · 과목별 집중공략 ───────── */
 
 function isSimpleMode() {
-  return ["ai", "focus", "frequent"].includes(session.mode);
+  return ["ai", "focus", "frequent", "bookmark"].includes(session.mode);
 }
 
 async function fetchAiQuestions() {
@@ -943,7 +1003,24 @@ function createRoundBtn(grade, type, num) {
     if (unlocked) selectRound(grade, type, num);
     else showLockToast();
   });
+  updateRoundStatus(btn);
   return btn;
+}
+
+/** 회차 버튼 아래에 최근 점수(없으면 "푸는 중")를 표시 */
+function updateRoundStatus(btn) {
+  btn.querySelector(".round-status")?.remove();
+  if (btn.disabled || btn.classList.contains("locked")) return;
+
+  const { type } = btn.dataset;
+  const grade = Number(btn.dataset.grade);
+  const num = Number(btn.dataset.num);
+  const record = latestRoundRecord(grade, type, num);
+  if (record) {
+    btn.appendChild(makeEl("span", `round-status ${record.passed ? "pass" : "fail"}`, `✓ ${record.score}점`));
+  } else if (Object.keys(loadProgressFor(grade, type, num)?.answers || {}).length > 0) {
+    btn.appendChild(makeEl("span", "round-status", "푸는 중"));
+  }
 }
 
 function selectRound(grade, type, num) {
@@ -979,6 +1056,7 @@ function modeLabel(mode) {
     random: "랜덤 풀이",
     wrongnote: "오답노트",
     frequent: "자주 틀리는 문제",
+    bookmark: "북마크한 문제",
   };
   return labels[mode] || mode;
 }
@@ -1095,7 +1173,7 @@ function beginQuiz() {
     label = `${gradeLabel(session.grade || currentGrade)} 상시 전체 랜덤 · ${session.questions.length}문제`;
   } else if (session.mode === "ai") {
     label = AI_SET_TITLE;
-  } else if (session.mode === "frequent") {
+  } else if (["frequent", "bookmark"].includes(session.mode)) {
     label = `${gradeLabel(session.grade)} · ${modeLabel(session.mode)} · ${session.questions.length}문제`;
   } else if (session.mode === "focus") {
     label = `${gradeLabel(session.focusGrade)} · ${session.focusSubject}과목 ${SUBJECT_NAMES[session.focusSubject]} 집중공략 · ${session.questions.length}문제`;
@@ -1149,6 +1227,7 @@ function renderQNav() {
   nav.innerHTML = "";
 
   const isExam = session.mode === "exam";
+  const bookmarks = new Set(loadBookmarks());
 
   session.questions.forEach((q, idx) => {
     const btn = document.createElement("button");
@@ -1156,7 +1235,7 @@ function renderQNav() {
     btn.className = "q-nav-btn";
     if (session.isWrongNote) {
       btn.textContent = q.roundNum ? `${q.roundNum}회·${q.id}` : String(idx + 1);
-    } else if (["random", "focus", "frequent"].includes(session.mode)) {
+    } else if (["random", "focus", "frequent", "bookmark"].includes(session.mode)) {
       btn.textContent = String(idx + 1);
     } else {
       btn.textContent = String(q.id);
@@ -1169,6 +1248,7 @@ function renderQNav() {
       else btn.classList.add(ans.correct ? "correct" : "wrong");
     }
     if (idx === session.currentIndex) btn.classList.add("current");
+    if (bookmarks.has(bookmarkUid(q))) btn.classList.add("bookmarked");
 
     btn.addEventListener("click", () => goToQuestion(idx));
     nav.appendChild(btn);
@@ -1281,7 +1361,7 @@ function getQuestionTitle(q, idx, total) {
   if (session.isWrongNote) {
     return q.roundNum ? `[${q.roundNum}회] ${q.id}번` : `오답 ${idx + 1} / ${total}`;
   }
-  if (["random", "focus", "frequent"].includes(session.mode)) return `문제 ${idx + 1}`;
+  if (["random", "focus", "frequent", "bookmark"].includes(session.mode)) return `문제 ${idx + 1}`;
   return `문제 ${q.id}`;
 }
 
@@ -1302,11 +1382,12 @@ function renderQuiz() {
 
   $("#q-number").textContent = getQuestionTitle(q, idx, total);
   $("#subject-tag").textContent = `${getSubject(q.id)}과목`;
+  renderBookmarkButton(loadBookmarks().includes(bookmarkUid(q)));
 
   // 출처: 집중공략은 항상, 오답노트는 출처가 저장된 문항(집중공략·AI에서 온 것)만
   const srcEl = $("#q-source");
   const src =
-    ["focus", "frequent"].includes(session.mode) || (session.isWrongNote && q.sourceLabel)
+    ["focus", "frequent", "bookmark"].includes(session.mode) || (session.isWrongNote && q.sourceLabel)
       ? sourceLabelOf(q)
       : "";
   srcEl.textContent = src ? `출처 · ${src}` : "";
@@ -1327,7 +1408,7 @@ function renderQuiz() {
   // 해설을 화면에 노출할 수 있는 상태인지 (답을 고른 뒤 또는 오답노트 복습)
   const autoExplain =
     session.isWrongNote ||
-    (answered && !isExam && ["normal", "random", "ai", "focus", "frequent"].includes(session.mode));
+    (answered && !isExam && ["normal", "random", "ai", "focus", "frequent", "bookmark"].includes(session.mode));
 
   // 정답/해설 내용은 노출 가능한 상태일 때만 DOM에 채운다 (문제 전환 시 사전 노출 방지)
   if (autoExplain) {
@@ -1806,6 +1887,11 @@ async function handleModeClick(mode) {
     return;
   }
 
+  if (mode === "bookmark") {
+    await startBookmarkSession();
+    return;
+  }
+
   const { grade, type, num } = session.selectedRound || {};
   if (!grade || !isRoundAvailable(grade, type, num)) {
     alert("회차를 먼저 선택해 주세요.");
@@ -1961,6 +2047,7 @@ function initQuiz() {
   $("#btn-prev").addEventListener("click", prevQuestion);
   $("#btn-finish").addEventListener("click", showSubmitConfirm);
   $("#btn-review-done").addEventListener("click", markReviewDone);
+  $("#btn-bookmark").addEventListener("click", toggleBookmark);
 
   $("#btn-back-menu").addEventListener("click", () => {
     if (confirm("풀이를 중단하고 메인으로 돌아갈까요?")) {

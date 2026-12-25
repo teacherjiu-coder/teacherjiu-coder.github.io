@@ -10,6 +10,10 @@
   --correct-bg: #d1fae5;
   --wrong: #dc2626;
   --wrong-bg: #fee2e2;
+  --correct-text: #047857;
+  --bookmark: #f59e0b;
+  --bookmark-bg: #fef3c7;
+  --bookmark-text: #92400e;
   --text: #1e293b;
   --text-muted: #64748b;
   --border: #e2e8f0;
@@ -549,12 +553,8 @@ body {
 
 .round-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.5rem;
-}
-
-#jeonggi-grid {
-  grid-template-columns: repeat(5, 1fr);
 }
 
 .round-btn {
@@ -562,8 +562,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
-  padding: 0.5rem 0.25rem;
+  min-height: 60px;
+  padding: 0.5rem 0;
   border: 2px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -582,6 +582,24 @@ body {
   color: var(--text-muted);
   margin-top: 0.15rem;
   font-weight: 500;
+}
+
+.round-status {
+  margin-top: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--primary);
+}
+
+.round-status.pass {
+  color: var(--correct-text);
+}
+
+.round-status.fail {
+  color: var(--wrong);
 }
 
 .round-btn:not(.disabled):hover {
@@ -1169,8 +1187,10 @@ body.is-exam-quiz .btn-settings {
 
 .q-nav-btn {
   flex-shrink: 0;
-  width: 40px;
+  min-width: 40px;
   height: 40px;
+  padding: 0 0.4rem;
+  white-space: nowrap;
   border-radius: 10px;
   border: 2px solid var(--border);
   background: var(--surface);
@@ -1179,6 +1199,22 @@ body.is-exam-quiz .btn-settings {
   font-weight: 700;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+/* 북마크한 번호: 오른쪽 위 모서리 표시 */
+.q-nav-btn.bookmarked {
+  position: relative;
+}
+
+.q-nav-btn.bookmarked::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 4px;
+  width: 8px;
+  height: 11px;
+  background: var(--bookmark);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
 }
 
 .q-nav-btn.current {
@@ -1232,6 +1268,44 @@ body.is-exam-quiz .btn-settings {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+/* 오른쪽 끝에 두면 스크롤할 때 설정 버튼에 가려져서 과목 표시 옆에 둠 */
+.btn-bookmark {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.35rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn-bookmark svg {
+  width: 13px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.btn-bookmark.active {
+  border-color: var(--bookmark);
+  background: var(--bookmark-bg);
+  color: var(--bookmark-text);
+}
+
+.btn-bookmark.active svg {
+  fill: var(--bookmark);
+  stroke: var(--bookmark);
 }
 
 .btn-review-done {
@@ -1732,14 +1806,13 @@ body.is-exam-quiz .btn-settings {
 }
 
 @media (max-width: 400px) {
-  .round-grid,
-  #jeonggi-grid {
-    grid-template-columns: repeat(5, 1fr);
+  .round-grid {
     gap: 0.35rem;
   }
 
-  .round-btn {
-    min-height: 52px;
+  .round-status {
+    font-size: 0.62rem;
+    letter-spacing: -0.05em;
   }
 
   .round-btn .round-num {
@@ -2386,6 +2459,10 @@ html[data-theme="dark"] {
   --correct-bg: #0b4636;
   --wrong: #f87171;
   --wrong-bg: #4c2024;
+  --correct-text: #34d399;
+  --bookmark: #fbbf24;
+  --bookmark-bg: #45340f;
+  --bookmark-text: #fde68a;
   --text: #e2e8f0;
   --text-muted: #9fb0c6;
   --border: #3b4a61;
