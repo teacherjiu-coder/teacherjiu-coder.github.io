@@ -529,7 +529,8 @@ function renderHistory() {
 
 function maybeShowNewYearCard() {
   const now = new Date();
-  const inPeriod = now.getFullYear() === 2027 && now.getMonth() === 0 && now.getDate() <= 7;
+  // 2026.12.25 ~ 2027.1.7 (기기 시간 기준)
+  const inPeriod = now >= new Date(2026, 11, 25) && now < new Date(2027, 0, 8);
   if (!inPeriod || localStorage.getItem(LS.newYearSeen) === "1") return;
   localStorage.setItem(LS.newYearSeen, "1");
   $("#newyear-overlay").classList.remove("hidden");
