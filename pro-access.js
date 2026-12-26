@@ -34,11 +34,20 @@ function unlockPro() {
   }
 }
 
+/**
+ * 코드 없이 전체 문제를 여는 앱 플랫폼. 웹은 기존 코드 입력을 그대로 쓴다.
+ * 다시 잠그려면 목록에서 뺀다 (iOS는 App Store 3.1.1 정책상 코드 잠금 불가).
+ */
+const FREE_PLATFORMS = ["ios", "android"];
+
+function isFreePlatform() {
+  return FREE_PLATFORMS.includes(window.Capacitor?.getPlatform?.());
+}
+
 function isRoundUnlocked(type, num) {
   if (type !== "sangsi" && type !== "jeonggi") return false;
   if (num === 1) return true;
-  // iOS 출시용: App Store 3.1.1 정책상 코드 잠금 불가 → iOS만 전체 개방
-  if (window.Capacitor?.getPlatform?.() === "ios") return true;
+  if (isFreePlatform()) return true;
   return isPro();
 }
 

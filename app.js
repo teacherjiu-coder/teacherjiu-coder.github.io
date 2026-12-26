@@ -103,7 +103,7 @@ function showScreen(name) {
   Object.values(screens).forEach((el) => el.classList.remove("active"));
   screens[name].classList.add("active");
   if (name !== "quiz") document.body.classList.remove("is-exam-quiz");
-  if (window.Capacitor?.getPlatform?.() === "ios") {
+  if (isFreePlatform()) {
     $("#btn-access-code").classList.add("hidden");
   } else {
     $("#btn-access-code").classList.toggle("hidden", name !== "menu");
@@ -174,7 +174,7 @@ function selectGrade(grade) {
 
 /**
  * AI 20제 · 과목별 집중공략 접근 권한 — 기존 회차 잠금과 동일
- * (pro-access.js의 isRoundUnlocked 재사용: iOS 무료 / 안드·웹은 코드 등록 시 개방)
+ * (pro-access.js의 isRoundUnlocked 재사용: 앱(iOS·안드) 무료 / 웹은 코드 등록 시 개방)
  */
 function isPremiumUnlocked() {
   return isRoundUnlocked("jeonggi", 2);
@@ -190,7 +190,7 @@ function updateExtraCardLocks() {
 
 function updateAccessUI() {
   updateExtraCardLocks();
-  if (window.Capacitor?.getPlatform?.() === "ios") {
+  if (isFreePlatform()) {
     $("#btn-access-code").classList.add("hidden");
     return;
   }
